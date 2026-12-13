@@ -20,5 +20,5 @@ CREATE TRIGGER reduction_change_lock BEFORE UPDATE ON change_request WHEN EXISTS
 CREATE TRIGGER eligibility_reduced_ceiling BEFORE INSERT ON event WHEN NEW.kind='eligible' BEGIN
  SELECT CASE WHEN NEW.qty + COALESCE((SELECT SUM(e.qty) FROM event e JOIN scope s ON s.id=e.scope_id WHERE e.kind='eligible' AND s.boq_id=(SELECT boq_id FROM scope WHERE id=NEW.scope_id)),0) >
  (SELECT b.quantity + COALESCE((SELECT SUM(v.qty) FROM approved_quantity_variation v WHERE v.boq_id=b.id),0) - COALESCE((SELECT SUM(v.qty) FROM approved_quantity_reduction v WHERE v.boq_id=b.id),0) FROM boq b JOIN scope s ON s.boq_id=b.id WHERE s.id=NEW.scope_id)
- THEN RAISE(ABORT,'eligibility exceeds reduced ceiling') END;
+ THEN RAISE(ABORT,'eligibility exceeds contract ceiling (after reductions)') END;
 END;
