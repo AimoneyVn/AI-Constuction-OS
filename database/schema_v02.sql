@@ -1,0 +1,22 @@
+PRAGMA foreign_keys=ON;
+CREATE TABLE project(id TEXT PRIMARY KEY,name TEXT NOT NULL);
+CREATE TABLE location(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES project(id),parent_id TEXT REFERENCES location(id),name TEXT NOT NULL,UNIQUE(project_id,id));
+CREATE TABLE contract(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES project(id),kind TEXT NOT NULL);
+CREATE TABLE boq(id TEXT PRIMARY KEY,contract_id TEXT NOT NULL REFERENCES contract(id),unit TEXT NOT NULL,scale INTEGER NOT NULL CHECK(scale>0),quantity INTEGER NOT NULL CHECK(quantity>=0));
+CREATE TABLE revision(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES project(id),source_ref TEXT NOT NULL,version TEXT NOT NULL);
+CREATE TABLE package(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES project(id),name TEXT NOT NULL);
+CREATE TABLE batch(id TEXT PRIMARY KEY,package_id TEXT NOT NULL REFERENCES package(id),location_id TEXT NOT NULL REFERENCES location(id),revision_id TEXT NOT NULL REFERENCES revision(id));
+CREATE TABLE batch_boq(batch_id TEXT NOT NULL REFERENCES batch(id),boq_id TEXT NOT NULL REFERENCES boq(id),PRIMARY KEY(batch_id,boq_id));
+CREATE TABLE scope(id TEXT PRIMARY KEY,batch_id TEXT NOT NULL,boq_id TEXT NOT NULL,description TEXT NOT NULL,FOREIGN KEY(batch_id,boq_id) REFERENCES batch_boq(batch_id,boq_id));
+CREATE TABLE event(id TEXT PRIMARY KEY,scope_id TEXT NOT NULL REFERENCES scope(id),kind TEXT NOT NULL CHECK(kind IN ('executed','accepted','eligible','allocated')),qty INTEGER NOT NULL CHECK(typeof(qty)='integer' AND qty>0),evidence TEXT NOT NULL CHECK(length(trim(evidence))>0));
+CREATE TRIGGER event_balance BEFORE INSERT ON event BEGIN
+SELECT CASE WHEN NEW.kind='accepted' AND NEW.qty+COALESCE((SELECT SUM(qty) FROM event WHERE scope_id=NEW.scope_id AND kind='accepted'),0)>COALESCE((SELECT SUM(qty) FROM event WHERE scope_id=NEW.scope_id AND kind='executed'),0) THEN RAISE(ABORT,'acceptance exceeds execution') END;
+SELECT CASE WHEN NEW.kind='eligible' AND NEW.qty+COALESCE((SELECT SUM(qty) FROM event WHERE scope_id=NEW.scope_id AND kind='eligible'),0)>COALESCE((SELECT SUM(qty) FROM event WHERE scope_id=NEW.scope_id AND kind='accepted'),0) THEN RAISE(ABORT,'eligibility exceeds acceptance') END;
+SELECT CASE WHEN NEW.kind='allocated' AND NEW.qty+COALESCE((SELECT SUM(qty) FROM event WHERE scope_id=NEW.scope_id AND kind='allocated'),0)>COALESCE((SELECT SUM(qty) FROM event WHERE scope_id=NEW.scope_id AND kind='eligible'),0) THEN RAISE(ABORT,'allocation exceeds eligibility') END;
+END;
+CREATE TRIGGER event_no_update BEFORE UPDATE ON event BEGIN SELECT RAISE(ABORT,'immutable event'); END;
+CREATE TRIGGER event_no_delete BEFORE DELETE ON event BEGIN SELECT RAISE(ABORT,'immutable event'); END;
+CREATE TABLE change_request(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES project(id),description TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')));
+CREATE TABLE interface(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES project(id),description TEXT NOT NULL,approval_ref TEXT);
+CREATE TABLE interface_batch(interface_id TEXT REFERENCES interface(id),batch_id TEXT REFERENCES batch(id),PRIMARY KEY(interface_id,batch_id));
+CREATE TABLE hidden_work(id TEXT PRIMARY KEY,scope_id TEXT NOT NULL REFERENCES scope(id),evidence_ref TEXT NOT NULL,review_ref TEXT);
