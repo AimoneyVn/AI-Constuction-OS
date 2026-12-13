@@ -36,3 +36,26 @@ CREATE TRIGGER batch_boq_ownership_update BEFORE UPDATE OF batch_id,boq_id ON ba
 CREATE TRIGGER scope_ownership_update BEFORE UPDATE OF id,batch_id,boq_id ON scope WHEN NEW.id IS NOT OLD.id OR NEW.batch_id IS NOT OLD.batch_id OR NEW.boq_id IS NOT OLD.boq_id BEGIN SELECT RAISE(ABORT,'immutable ownership link'); END;
 CREATE TRIGGER interface_ownership_update BEFORE UPDATE OF id,project_id ON interface WHEN NEW.id IS NOT OLD.id OR NEW.project_id IS NOT OLD.project_id BEGIN SELECT RAISE(ABORT,'immutable ownership link'); END;
 CREATE TRIGGER interface_batch_ownership_update BEFORE UPDATE OF interface_id,batch_id ON interface_batch WHEN NEW.interface_id IS NOT OLD.interface_id OR NEW.batch_id IS NOT OLD.batch_id BEGIN SELECT RAISE(ABORT,'immutable ownership link'); END;
+
+-- Contract ceiling applies to eligibility across all scopes, not physical execution.
+CREATE TABLE approved_quantity_variation(
+ id TEXT PRIMARY KEY NOT NULL,
+ boq_id TEXT NOT NULL REFERENCES boq(id),
+ change_id TEXT NOT NULL REFERENCES change_request(id),
+ qty INTEGER NOT NULL CHECK(typeof(qty)='integer' AND qty>0),
+ approval_ref TEXT NOT NULL CHECK(length(trim(approval_ref))>0),
+ UNIQUE(boq_id,change_id)
+);
+CREATE TRIGGER variation_guard BEFORE INSERT ON approved_quantity_variation
+WHEN NOT EXISTS (SELECT 1 FROM change_request c JOIN contract k ON k.project_id=c.project_id JOIN boq b ON b.contract_id=k.id WHERE c.id=NEW.change_id AND c.status='approved' AND b.id=NEW.boq_id)
+BEGIN SELECT RAISE(ABORT,'variation not approved for project'); END;
+CREATE TRIGGER variation_no_update BEFORE UPDATE ON approved_quantity_variation BEGIN SELECT RAISE(ABORT,'immutable variation'); END;
+CREATE TRIGGER variation_no_delete BEFORE DELETE ON approved_quantity_variation BEGIN SELECT RAISE(ABORT,'immutable variation'); END;
+CREATE TRIGGER variation_change_lock BEFORE UPDATE ON change_request WHEN EXISTS(SELECT 1 FROM approved_quantity_variation WHERE change_id=OLD.id) BEGIN SELECT RAISE(ABORT,'referenced approved change is immutable'); END;
+CREATE TRIGGER boq_quantity_lock BEFORE UPDATE OF quantity ON boq WHEN NEW.quantity IS NOT OLD.quantity BEGIN SELECT RAISE(ABORT,'baseline quantity immutable'); END;
+CREATE TRIGGER eligibility_contract_ceiling BEFORE INSERT ON event WHEN NEW.kind='eligible'
+BEGIN
+ SELECT CASE WHEN NEW.qty + COALESCE((SELECT SUM(e.qty) FROM event e JOIN scope s ON s.id=e.scope_id WHERE e.kind='eligible' AND s.boq_id=(SELECT boq_id FROM scope WHERE id=NEW.scope_id)),0) >
+ (SELECT b.quantity + COALESCE((SELECT SUM(v.qty) FROM approved_quantity_variation v WHERE v.boq_id=b.id),0) FROM boq b JOIN scope s ON s.boq_id=b.id WHERE s.id=NEW.scope_id)
+ THEN RAISE(ABORT,'eligibility exceeds contract ceiling') END;
+END;
