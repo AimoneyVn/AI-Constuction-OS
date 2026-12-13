@@ -14,7 +14,8 @@ class ReductionTests(BaseDataTests):
         self.add('e','executed',100)
         self.add('a','accepted',100)
         self.add('g','eligible',70)
-        with self.assertRaises(sqlite3.IntegrityError): self.add('g2','eligible',1)
+        with self.assertRaisesRegex(sqlite3.IntegrityError,'contract ceiling'): self.add('g2','eligible',1)
+        self.assertEqual(self.db.execute("SELECT SUM(qty) FROM event WHERE kind='eligible'").fetchone()[0],70)
     def test_existing_eligibility(self):
         self.add('e','executed',100)
         self.add('a','accepted',100)
