@@ -36,3 +36,29 @@ class DataTests(unittest.TestCase):
     def test_duplicate(self):
         self.add('1','executed',10)
         with self.assertRaises(sqlite3.IntegrityError): self.add('1','executed',10)
+
+    def test_project_boundaries(self):
+        self.db.executescript("""
+        INSERT INTO project VALUES('other','demo2');
+        INSERT INTO location VALUES('l2','other',NULL,'B');
+        INSERT INTO contract VALUES('c2','other','unit_price');
+        INSERT INTO boq VALUES('b2','c2','m3',1000,100);
+        INSERT INTO revision VALUES('r2','other','synthetic','0');
+        INSERT INTO interface VALUES('i2','other','demo',NULL);
+        """)
+        for statement in (
+            "INSERT INTO location VALUES('bad','p','l2','bad')",
+            "INSERT INTO batch VALUES('bad','w','l2','r')",
+            "INSERT INTO batch VALUES('bad','w','l','r2')",
+            "INSERT INTO batch_boq VALUES('x','b2')",
+            "INSERT INTO interface_batch VALUES('i2','x')",
+            "UPDATE contract SET project_id='other' WHERE id='c'",
+            "UPDATE boq SET scale=1 WHERE id='b'",
+            "UPDATE scope SET boq_id='b2' WHERE id='s'",
+        ):
+            with self.subTest(statement=statement):
+                with self.assertRaises(sqlite3.IntegrityError):
+                    self.db.execute(statement)
+        self.db.execute("INSERT INTO location VALUES('child','p','l','child')")
+        self.db.execute("INSERT INTO interface VALUES('i','p','demo',NULL)")
+        self.db.execute("INSERT INTO interface_batch VALUES('i','x')")
