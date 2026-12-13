@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+*.db
+private_data/
+project_files/
+*.dwg
+*.dxf
+*.pdf
+*.xlsx
+*.docx
