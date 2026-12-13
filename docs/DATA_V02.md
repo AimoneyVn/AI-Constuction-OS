@@ -1,0 +1,2 @@
+# V0.2 data prototype
+Fresh SQLite schema, not a migration. Integer scaled quantities per BOQ. Scope ledger enforces executed >= accepted >= eligible >= allocated; immutable events. Supports locations, packages, batches, revisions, interfaces, change requests and hidden-work evidence references. Limitations: cross-project link validation, spatial overlap, contract ceilings, correction events, approval authority, payment periods, migrations and production concurrency remain pending. Evidence references do not establish authenticity. Synthetic data only.
