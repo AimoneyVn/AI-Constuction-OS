@@ -62,3 +62,24 @@ class DataTests(unittest.TestCase):
         self.db.execute("INSERT INTO location VALUES('child','p','l','child')")
         self.db.execute("INSERT INTO interface VALUES('i','p','demo',NULL)")
         self.db.execute("INSERT INTO interface_batch VALUES('i','x')")
+
+    def test_contract_ceiling_across_scopes(self):
+        self.add('e','executed',120)
+        self.add('a','accepted',120)
+        self.add('g','eligible',80)
+        self.db.execute("INSERT INTO scope VALUES('s2','x','b','second')")
+        for i,k,q in [('e2','executed',50),('a2','accepted',50),('g2','eligible',20)]:
+            self.db.execute("INSERT INTO event VALUES(?,?,?,?,?)",(i,'s2',k,q,'synthetic'))
+        with self.assertRaisesRegex(sqlite3.IntegrityError,'contract ceiling'):
+            self.db.execute("INSERT INTO event VALUES('g3','s2','eligible',1,'synthetic')")
+        self.db.execute("INSERT INTO change_request VALUES('v','p','demo','pending')")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO approved_quantity_variation VALUES('v1','b','v',30,'synthetic')")
+        self.db.execute("UPDATE change_request SET status='approved' WHERE id='v'")
+        self.db.execute("INSERT INTO approved_quantity_variation VALUES('v1','b','v',30,'synthetic')")
+        self.db.execute("INSERT INTO event VALUES('g3','s2','eligible',30,'synthetic')")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO approved_quantity_variation VALUES('v2','b','v',30,'synthetic')")
+        for statement in ("UPDATE change_request SET status='pending' WHERE id='v'", "DELETE FROM approved_quantity_variation", "UPDATE boq SET quantity=200 WHERE id='b'"):
+            with self.assertRaises(sqlite3.IntegrityError):
+                self.db.execute(statement)
