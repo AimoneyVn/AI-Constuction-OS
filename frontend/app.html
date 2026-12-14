@@ -81,6 +81,7 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 <label>Mã chứng từ nguồn<input name="ref" required></label>
 </div>
 <label>Chi tiết hồ sơ<textarea name="notes" rows="3" placeholder="Nội dung thực tế, thời tiết, nhân lực, thiết bị hoặc thông tin tài liệu"></textarea></label>
+<label hidden><input type="checkbox" name="confirmed" style="width:auto;display:inline"> Tôi đã kiểm tra xác nhận của người có thẩm quyền trên chứng từ nguồn.</label>
 <button type="submit">Lưu ghi nhận</button>
 </form>
 <div id="history"></div>
@@ -90,7 +91,7 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 'use strict';
 const $=s=>document.querySelector(s), projects=$('#projects'), create=$('#create'), record=$('#record');
 const kinds={execution:'Nhật ký thi công',material:'Vật liệu',test:'Thí nghiệm',request:'Yêu cầu nghiệm thu',acceptance:'Nghiệm thu',asbuilt:'Hoàn công',variation:'Phát sinh',payment:'Thanh toán'};
-const labels={...kinds,code:'Mã',boq_code:'Mã BOQ',work:'Công việc',description:'Công việc',unit:'Đơn vị',price:'Đơn giá',quantity:'Khối lượng',unit_price:'Đơn giá',kind:'Loại',zone:'Vị trí',period:'Ngày / đợt',ref:'Chứng từ',notes:'Chi tiết',line:'Dòng',topic:'Chủ đề',quote:'Trích dẫn',planned_date:'Ngày dự kiến',planned_work:'Kế hoạch',actual_work:'Thực hiện',actual_quantity:'KL thực tế',personnel:'Nhân lực',equipment:'Thiết bị',weather:'Thời tiết',evidence_ref:'Bằng chứng',status:'Trạng thái',missing:'Còn thiếu',contract:'Hợp đồng',executed:'Thực hiện',accepted:'Nghiệm thu',eligible:'Đủ điều kiện',paid:'Đã phân bổ',remaining:'Còn lại',amount:'Giá trị'};
+const labels={ceiling:'Giới hạn',allocated:'Đã phân bổ',final_amount:'Giá trị quyết toán',periods:'Các đợt', ...kinds,code:'Mã',boq_code:'Mã BOQ',work:'Công việc',description:'Công việc',unit:'Đơn vị',price:'Đơn giá',quantity:'Khối lượng',unit_price:'Đơn giá',kind:'Loại',zone:'Vị trí',period:'Ngày / đợt',ref:'Chứng từ',notes:'Chi tiết',line:'Dòng',topic:'Chủ đề',quote:'Trích dẫn',planned_date:'Ngày dự kiến',planned_work:'Kế hoạch',actual_work:'Thực hiện',actual_quantity:'KL thực tế',personnel:'Nhân lực',equipment:'Thiết bị',weather:'Thời tiết',evidence_ref:'Bằng chứng',status:'Trạng thái',missing:'Còn thiếu',contract:'Hợp đồng',executed:'Thực hiện',accepted:'Nghiệm thu',eligible:'Đủ điều kiện',paid:'Đã phân bổ',remaining:'Còn lại',amount:'Giá trị'};
 const tabs=['Tổng quan','Dự toán','Tiến độ','Ghi nhận','Chất lượng','Quyết toán'];
 let data,tab=0;
 const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -120,6 +121,20 @@ function gantt(rows){
  return '<tr><td>'+esc(r.boq_code)+' · '+esc(r.work)+'</td><td>'+esc(r.planned_start)+'</td><td>'+esc(r.planned_end)+'</td><td><div class="track"><div style="margin-left:'+left+'%;width:'+width+'%"></div></div></td></tr>';
  }).join('')+'</tbody></table></div>');
 }
+function plan(rows){
+ if(!rows.length)return '';
+ return card('Điều chỉnh kế hoạch','<form id="plan"><label>Ngày bắt đầu<input type="date" name="start" required value="'+esc(rows[0].planned_start)+'"></label><div class="scroll"><table><thead><tr><th>Mã</th><th>Thứ tự</th><th>Số ngày</th></tr></thead><tbody>'+rows.map((r,j)=>'<tr><td>'+esc(r.boq_code)+'</td><td><input required type="number" min="1" max="'+rows.length+'" aria-label="Thứ tự" value="'+(j+1)+'"></td><td><input required type="number" min="1" aria-label="Số ngày" value="'+((Date.parse(r.planned_end)-Date.parse(r.planned_start))/86400000+1)+'"></td></tr>').join('')+'</tbody></table></div><button type="submit">Cập nhật kế hoạch</button></form>');
+}
+$('#view').onsubmit=e=>{
+ e.preventDefault();
+ const entries=[...e.target.querySelectorAll('tbody tr')].map((tr,i)=>{
+ const [order,days]=tr.querySelectorAll('input');
+ return {code:data.schedule[i].boq_code,order:Number(order.value),days:Number(days.value)};
+ }).sort((a,b)=>a.order-b.order);
+ if(entries.some((r,i)=>r.order!==i+1))return notice('Thứ tự công việc không được trùng.');
+ const body={start:e.target.elements.start.value,sequence:entries.map(r=>r.code),durations:Object.fromEntries(entries.map(r=>[r.code,r.days]))};
+ run(async()=>{openProject(await api('/'+encodeURIComponent(data.id)+'/plan',body),2);notice('Đã cập nhật kế hoạch.')});
+};
 function render(i){
  tab=i;
  const {events,rows,schedule,diary,quality,finance,contract,clauses}=data;
@@ -129,9 +144,9 @@ function render(i){
  $('#history').innerHTML=i===3?table('Lịch sử ghi nhận',events.slice().reverse()):'';
  let html='';
  if(i===0)html='<div class="grid">'+[['Công việc',rows],['Mẫu nhật ký',diary],['Lần nghiệm thu',filter('acceptance')],['Ghi nhận thanh toán',filter('payment')]].map(([name,list])=>'<div class="card"><small>'+name+'</small><strong class="stat">'+list.length+'</strong></div>').join('')+'</div>'+gantt(schedule)+table('Ghi nhận gần nhất',events.slice(-5).reverse());
- if(i===1)html=table('Dự toán',rows)+table('Trích dẫn hợp đồng',clauses)+card('Nội dung hợp đồng','<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(contract)+'</div>');
- if(i===2)html=gantt(schedule)+table('Nhật ký thực tế',filter('execution'))+table('Mẫu nhật ký theo kế hoạch',diary);
- if(i===4)html=table('Hồ sơ chất lượng và nghiệm thu',quality)+table('Phiên bản hoàn công',filter('asbuilt'))+table('Vật liệu, thí nghiệm và nghiệm thu',filter('material','test','request','acceptance'));
+ if(i===1)html=table('Đề xuất công việc',data.proposals)+table('Dự toán',rows)+table('Trích dẫn hợp đồng',clauses)+card('Nội dung hợp đồng','<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(contract)+'</div>');
+ if(i===2)html=gantt(schedule)+plan(schedule)+table('Nhật ký thực tế',filter('execution'))+table('Mẫu nhật ký theo kế hoạch',diary);
+ if(i===4)html=table('Danh mục hồ sơ',data.documents)+table('Hồ sơ chất lượng và nghiệm thu',quality)+table('Phiên bản hoàn công',filter('asbuilt'))+table('Vật liệu, thí nghiệm và nghiệm thu',filter('material','test','request','acceptance'));
  if(i===5)html=table('Tổng hợp quyết toán dự thảo',finance)+table('Phát sinh và thanh toán theo đợt',filter('variation','payment'));
  $('#view').innerHTML=html;
 }
@@ -147,6 +162,10 @@ function openProject(p,i=0){
  render(i);
 }
 function updateQuantity(){
+ const box=record.elements.confirmed;
+ box.checked=false;
+ box.required=['acceptance','payment','variation'].includes(record.elements.kind.value);
+ box.parentElement.hidden=!box.required;
  const field=record.elements.quantity;
  field.required=['execution','acceptance','payment','variation'].includes(record.elements.kind.value);
  field.parentElement.hidden=!field.required;
@@ -184,6 +203,7 @@ create.onsubmit=e=>{
 record.onsubmit=e=>{
  e.preventDefault();
  const body=Object.fromEntries(new FormData(record));
+ if(body.confirmed)body.confirmed=true;
  run(async()=>{openProject(await api('/'+encodeURIComponent(data.id),body),3);notice('Đã lưu ghi nhận.')});
 };
 run(async()=>{const list=await api('');list.forEach(p=>projects.add(new Option(p.name,p.id)));if(list.length)openProject(await api('/'+encodeURIComponent(list[0].id)));notice('')});
