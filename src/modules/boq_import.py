@@ -24,3 +24,18 @@ def validate_rows(rows):
     if not result:
         raise ValueError("Empty BOQ")
     return result
+
+def read_xlsx(path):
+    """Read a synthetic BOQ workbook with exact English column headers."""
+    from openpyxl import load_workbook
+    book = load_workbook(path, read_only=True, data_only=False)
+    try:
+        sheet = book.active
+        rows = sheet.iter_rows(values_only=True)
+        expected = ("code", "description", "unit", "quantity", "unit_price")
+        if next(rows, None) != expected:
+            raise ValueError("Invalid BOQ headers")
+        return validate_rows(dict(zip(expected, row)) for row in rows
+                             if any(value is not None for value in row))
+    finally:
+        book.close()
