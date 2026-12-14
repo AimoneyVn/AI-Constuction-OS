@@ -35,3 +35,34 @@ class ExportTests(unittest.TestCase):
                 self.assertEqual(sheet.max_row,3)
             finally:
                 book.close()
+
+    def test_sparse_rows_across_all_sheets(self):
+        dossier = {key: [{"a": None, "b": "first"}, {"a": "second", "b": None},
+                         {"a": None, "b": "third"}]
+                   for key in ("register", "schedule", "diary", "documents")}
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "draft.xlsx"
+            export_xlsx(dossier, path)
+            book = load_workbook(path)
+            try:
+                for sheet in book:
+                    self.assertEqual(list(sheet.values),
+                                     [("a", "b"), (None, "first"),
+                                      ("second", None), (None, "third")])
+            finally:
+                book.close()
+
+    def test_failed_serialization_leaves_no_destination(self):
+        from unittest.mock import patch
+        dossier = {key: [] for key in ("register", "schedule", "diary", "documents")}
+        def fail(book, stream):
+            stream.write(b"partial")
+            raise OSError("synthetic failure")
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "draft.xlsx"
+            with patch("openpyxl.Workbook.save", fail):
+                with self.assertRaises(OSError):
+                    export_xlsx(dossier, path)
+            self.assertFalse(path.exists())
+            export_xlsx(dossier, path)
+            self.assertTrue(path.exists())
