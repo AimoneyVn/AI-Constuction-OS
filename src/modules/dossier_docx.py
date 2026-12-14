@@ -6,8 +6,11 @@ import os
 
 def export_docx(dossier, path):
     from docx import Document
+    documents = dossier["documents"]
+    if not documents:
+        raise ValueError("Cannot export an empty draft dossier")
     doc = Document()
-    for index, item in enumerate(dossier["documents"]):
+    for index, item in enumerate(documents):
         if item["status"] != "draft":
             raise ValueError("Only draft documents supported")
         if index:
