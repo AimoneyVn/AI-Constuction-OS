@@ -14,7 +14,9 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY requirements-phase1.txt ./
-RUN python -m pip install --no-cache-dir -r requirements-phase1.txt
+RUN --mount=type=secret,id=pip_ca,target=/run/secrets/pip_ca \
+    if [ -f /run/secrets/pip_ca ]; then export PIP_CERT=/run/secrets/pip_ca; fi \
+    && python -m pip install --no-cache-dir -r requirements-phase1.txt
 COPY src/ ./src/
 COPY frontend/ ./frontend/
 
