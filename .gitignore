@@ -11,3 +11,6 @@ project_files/
 *.pdf
 *.xlsx
 *.docx
+
+.venv/
+*.db-*
