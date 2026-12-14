@@ -4,6 +4,12 @@ from tempfile import NamedTemporaryFile
 import os
 from decimal import Decimal
 
+def _validate_cell_text(value, sheet, row, col):
+    # openpyxl silently truncates strings longer than Excel's cell limit.
+    if isinstance(value, str) and len(value.encode("utf-16-le")) // 2 > 32767:
+        raise ValueError(f"Excel cell text exceeds 32767 UTF-16 units: {sheet}!R{row}C{col}")
+
+
 def export_xlsx(dossier, path):
     from openpyxl import Workbook
     book = Workbook()
@@ -13,6 +19,8 @@ def export_xlsx(dossier, path):
             sheet = book.create_sheet(key)
             rows = dossier[key]
             headers = list(dict.fromkeys(k for row in rows for k in row))
+            for col, header in enumerate(headers, 1):
+                _validate_cell_text(header, key, 1, col)
             sheet.append(headers)
             for row_index, row in enumerate(rows, 2):
                 for col, key_name in enumerate(headers, 1):
@@ -21,6 +29,7 @@ def export_xlsx(dossier, path):
                         value = str(value)  # preserve exact decimal precision
                     elif isinstance(value, list):
                         value = "\n".join(value)
+                    _validate_cell_text(value, key, row_index, col)
                     cell = sheet.cell(row_index, col, value)
                     if isinstance(value, str):
                         cell.data_type = "s"
