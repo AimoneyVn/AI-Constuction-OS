@@ -1,2 +1,59 @@
-"""quality: planned module; not implemented."""
-STATUS = "scaffold"
+"""Draft register for one project's chronological event stream."""
+
+CATEGORIES = {
+    "execution": "Nhật ký thi công",
+    "material": "Hồ sơ vật liệu",
+    "test": "Kết quả thí nghiệm",
+    "request": "Phiếu yêu cầu nghiệm thu",
+    "acceptance": "Biên bản nghiệm thu",
+    "asbuilt": "Bản vẽ hoàn công",
+}
+
+
+def review(events):
+    """List unrecorded categories for review, without deciding applicability.
+
+    The caller isolates projects. A reference is a pointer, never proof of
+    validity. Revisions follow input order, not lexical version order.
+    """
+    scopes = {}
+    seen = set()
+    for event in events:
+        if not isinstance(event, dict) or not isinstance(event.get("kind"), str):
+            raise ValueError("Thiếu loại hồ sơ")
+        kind = event["kind"]
+        if kind in ("variation", "payment"):
+            continue
+        if kind not in CATEGORIES:
+            raise ValueError("Loại hồ sơ không hợp lệ")
+        fields = ("code", "zone", "ref", "period", "quantity", "notes")
+        if any(not isinstance(event.get(key, ""), str) for key in fields):
+            raise ValueError("Thông tin hồ sơ phải là văn bản")
+        code, zone, ref, period = (event.get(k, "").strip() for k in fields[:4])
+        if not (code and zone and ref):
+            raise ValueError("Cần mã công việc, vị trí và tham chiếu chứng từ")
+        if kind == "asbuilt" and not period:
+            raise ValueError("Thiếu phiên bản bản vẽ hoàn công")
+        identity = (code, zone, kind, ref, period)
+        if identity in seen:
+            raise ValueError("Trùng hồ sơ cùng phạm vi và kỳ hoặc phiên bản")
+        seen.add(identity)
+        scope = scopes.setdefault((code, zone), {
+            "code": code, "zone": zone, "status": "Dự thảo · cần đối chiếu",
+            "missing": list(CATEGORIES.values()), "records": [],
+            "versions": [], "drafts": [],
+        })
+        if CATEGORIES[kind] in scope["missing"]:
+            scope["missing"].remove(CATEGORIES[kind])
+        scope["versions" if kind == "asbuilt" else "records"].append(
+            {key: event.get(key, "") for key in ("kind", *fields)}
+        )
+        if kind == "request":
+            scope["drafts"].append({
+                "title": "Dự thảo biên bản nghiệm thu công việc",
+                "code": code, "zone": zone, "request": ref, "period": period,
+                "requested_quantity": event.get("quantity", ""),
+                "description": event.get("notes", ""),
+                "accepted_quantity": None, "conclusion": None,
+            })
+    return list(scopes.values())
