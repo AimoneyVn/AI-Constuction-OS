@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from openpyxl import Workbook
 from pydantic import BaseModel, ConfigDict, Field
@@ -27,7 +27,15 @@ from src.modules.final_account import summarize
 from src.modules.proposals import propose
 from src.modules.quality import review
 
-app = FastAPI()
+
+def project_scope(request: Request):
+    allowed = request.state.allowed
+    pid = request.path_params.get("pid")
+    if allowed is not None and pid is not None and int(pid) not in allowed:
+        raise KeyError(pid)
+
+
+app = FastAPI(dependencies=[Depends(project_scope)])
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
 
@@ -46,11 +54,19 @@ async def access(request: Request, call_next):
         return error("Dữ liệu quá lớn", 413)
     users = json.loads(os.getenv("OS_USERS", "{}"))
     request.state.actor = "local"
+    request.state.allowed = None
     if users:
         token = request.headers.get("authorization", "")
-        for name, (role, password) in users.items():
+        for name, config in users.items():
+            role, password, *scope = config
             expected = "Basic " + base64.b64encode(f"{name}:{password}".encode()).decode()
             if password and secrets.compare_digest(token.encode(), expected.encode()):
+                if role not in ("viewer", "editor"):
+                    return error("Sai vai trò", 403)
+                if scope:
+                    if len(scope) != 1 or not isinstance(scope[0], list):
+                        return error("Sai phạm vi", 403)
+                    request.state.allowed = set(scope[0])
                 request.state.actor = name
                 if write and role != "editor":
                     return error("Chỉ được xem", 403)
@@ -79,6 +95,10 @@ class Input(BaseModel):
 
 class Project(Input):
     name: str = Field(min_length=1, max_length=160)
+    building: str = ""
+    section: str = ""
+    contractor: str = ""
+    package: str = ""
     contract: str = Field(min_length=1, max_length=100000)
     file: str
     start: str
@@ -99,6 +119,9 @@ class Event(Input):
     quantity: str = ""
     notes: str = ""
     period: str = ""
+    weather: str = ""
+    equipment: str = ""
+    personnel: str = ""
     confirmed: bool = False
 
 
@@ -139,12 +162,15 @@ def demo():
 
 
 @app.get("/api")
-def projects():
-    return store.listing()
+def projects(request: Request):
+    allowed = request.state.allowed
+    return [p for p in store.listing() if allowed is None or p["id"] in allowed]
 
 
 @app.post("/api")
 def create(data: Project, request: Request):
+    if request.state.allowed is not None:
+        return error("Tài khoản giới hạn dự án không thể tạo dự án", 403)
     raw = base64.b64decode(data.file, validate=True)
     try:
         with ZipFile(BytesIO(raw)) as archive:
@@ -164,7 +190,8 @@ def create(data: Project, request: Request):
             row[key] = format(row[key], "f")
         row["price"] = row["unit_price"]
     sequence = [r["code"] for r in rows]
-    p = dict(name=data.name, contract=data.contract, clauses=analyze(data.contract),
+    p = dict(**data.model_dump(include={"name", "contract", "building", "section", "contractor", "package"}),
+             clauses=analyze(data.contract),
              contract_ref=hashlib.sha256(data.contract.encode()).hexdigest(),
              boq_sha256=hashlib.sha256(raw).hexdigest(), rows=rows, proposals=propose(rows),
              events=[], quality=[], finance=summarize(rows, []), **stamp(request))
@@ -194,6 +221,8 @@ def record(pid: int, event: Event, request: Request):
             raise ValueError("Không có mã BOQ này")
         if event.kind in ("acceptance", "variation", "payment", "eligibility") and not event.confirmed:
             raise ValueError("Cần xác nhận đã có chứng từ được duyệt")
+        if event.kind == "execution":
+            date.fromisoformat(event.period)
         audit = stamp(request)
         p["events"].append(event.model_dump() | audit)
         p.update(audit, quality=review(p["events"]), finance=summarize(p["rows"], p["events"]))

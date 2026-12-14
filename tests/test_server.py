@@ -41,6 +41,23 @@ class Pilot(unittest.TestCase):
         self.assertEqual(self.client.post("/api", json=self.data,
                          headers={"Sec-Fetch-Site": "cross-site"}).status_code, 403)
 
+    def test_scoped_access(self):
+        for _ in range(2):
+            self.client.post("/api", json=self.data)
+        password = secrets.token_hex()
+        os.environ["OS_USERS"] = json.dumps({"A": ["editor", password, [2]]})
+        self.client.auth = ("A", password)
+        self.assertEqual([p["id"] for p in self.client.get("/api").json()], [2])
+        self.assertEqual(self.client.post("/api", json=self.data).status_code, 403)
+        for suffix in ("", "/zip", "/history"):
+            self.assertEqual(self.client.get("/api/01" + suffix).status_code, 404)
+            self.assertEqual(self.client.get("/api/2" + suffix).status_code, 200)
+        for suffix in ("", "/plan"):
+            self.assertEqual(self.client.post("/api/1" + suffix, json={}).status_code, 404)
+        event = dict(kind="execution", code="BT01", period="2026-03-01", ref="NK",
+                     zone="A", quantity="1", personnel="4", weather="Mưa", equipment="Máy trộn")
+        self.assertEqual(self.client.post("/api/2", json=event).json()["events"][0]["weather"], "Mưa")
+
     def test_invalid(self):
         for bad in (dict(file="AAAA"), dict(contract=" "), dict(days=-1)):
             self.assertIn(self.client.post("/api", json=self.data | bad).status_code, (400, 422))
@@ -61,7 +78,7 @@ class Pilot(unittest.TestCase):
             self.assertEqual(response.status_code, status, response.text)
             return response.json()
 
-        post("execution", "5")
+        post("execution", "5", period="2026-02-04")
         for kind in ("material", "test", "request"):
             post(kind)
         post("acceptance", "3", confirmed=False, status=400)

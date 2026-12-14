@@ -18,7 +18,7 @@ python tests/browser.py
 python -m src.server
 ```
 
-Trên hệ điều hành khác, đặt DOSSIER_FONT tới tệp DejaVuSans.ttf. OS_DB mặc định là site.db. Mặc định một người dùng cục bộ có quyền nhập liệu. Có thể cấp OS_USERS qua môi trường của tiến trình Python dưới dạng đối tượng JSON ánh xạ tên tài khoản tới mảng gồm vai trò editor hoặc viewer và mật khẩu riêng. Không đưa bí mật vào Git. Compose mặc định chưa chuyển tiếp biến này. Mọi tài khoản xem được mọi dự án. Basic Auth chỉ phù hợp với bản thử cục bộ.
+Trên hệ điều hành khác, đặt DOSSIER_FONT tới tệp DejaVuSans.ttf. OS_DB mặc định là site.db. Mặc định một người dùng cục bộ có quyền nhập liệu. Có thể cấp OS_USERS qua môi trường của tiến trình Python dưới dạng đối tượng JSON ánh xạ tên tài khoản tới mảng gồm vai trò editor hoặc viewer và mật khẩu riêng. Không đưa bí mật vào Git. Compose chuyển tiếp OS_USERS từ máy chủ. Phần tử thứ ba tùy chọn của mảng là danh sách ID dự án dạng số. Khi có danh sách, tài khoản chỉ truy cập các dự án được liệt kê và không thể tạo dự án. Khi bỏ phần tử này, quyền áp dụng cho mọi dự án. Basic Auth chỉ phù hợp với bản thử cục bộ.
 
 ## Thử một vòng nghiệp vụ
 

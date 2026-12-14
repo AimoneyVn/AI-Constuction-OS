@@ -55,6 +55,12 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 <h1>Khởi tạo hồ sơ công trình</h1>
 <p>Nhập dự toán và hợp đồng để lập kế hoạch, tạo mẫu nhật ký và theo dõi thanh toán.</p>
 <label>Tên dự án<input name="name" required placeholder="Ví dụ: Nhà điều hành A"></label>
+<div class="grid">
+<label>Công trình<input name="building"></label>
+<label>Hạng mục<input name="section"></label>
+<label>Nhà thầu<input name="contractor"></label>
+<label>Gói công việc<input name="package"></label>
+</div>
 <label>Dự toán Excel (.xlsx) <a href="/demo.xlsx" download>Tải bảng mẫu</a><input name="file" type="file" accept=".xlsx" required></label>
 <label>Nội dung hợp đồng<textarea name="contract" required rows="5" placeholder="Dán nguyên văn nội dung hợp đồng giả lập"></textarea></label>
 <div class="grid">
@@ -79,6 +85,11 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 <label>Ngày / phiên bản / đợt<input name="period" required></label>
 <label>Khối lượng<input name="quantity" inputmode="decimal" placeholder="Ví dụ: 12.5"></label>
 <label>Mã chứng từ nguồn<input name="ref" required></label>
+</div>
+<div id="site" class="grid">
+<label>Thời tiết<input name="weather"></label>
+<label>Nhân lực<input name="personnel"></label>
+<label>Thiết bị<input name="equipment"></label>
 </div>
 <label>Chi tiết hồ sơ<textarea name="notes" rows="3" placeholder="Nội dung thực tế, thời tiết, nhân lực, thiết bị hoặc thông tin tài liệu"></textarea></label>
 <label hidden><input type="checkbox" name="confirmed" style="width:auto;display:inline"> Tôi đã kiểm tra xác nhận của người có thẩm quyền trên chứng từ nguồn.</label>
@@ -143,7 +154,7 @@ function render(i){
  record.hidden=i!==3;
  $('#history').innerHTML=i===3?table('Lịch sử ghi nhận',events.slice().reverse()):'';
  let html='';
- if(i===0)html='<div class="grid">'+[['Công việc',rows],['Mẫu nhật ký',diary],['Lần nghiệm thu',filter('acceptance')],['Ghi nhận thanh toán',filter('payment')]].map(([name,list])=>'<div class="card"><small>'+name+'</small><strong class="stat">'+list.length+'</strong></div>').join('')+'</div>'+gantt(schedule)+table('Ghi nhận gần nhất',events.slice(-5).reverse());
+ if(i===0)html=card('Thông tin công trình',[data.building,data.section,data.contractor,data.package].filter(Boolean).map(esc).join(' · ')||esc(data.name))+'<div class="grid">'+[['Công việc',rows],['Mẫu nhật ký',diary],['Lần nghiệm thu',filter('acceptance')],['Ghi nhận thanh toán',filter('payment')]].map(([name,list])=>'<div class="card"><small>'+name+'</small><strong class="stat">'+list.length+'</strong></div>').join('')+'</div>'+gantt(schedule)+table('Ghi nhận gần nhất',events.slice(-5).reverse());
  if(i===1)html=table('Đề xuất công việc',data.proposals)+table('Dự toán',rows.map(({price,...rest})=>rest))+table('Trích dẫn hợp đồng',clauses)+card('Nội dung hợp đồng','<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(contract)+'</div>');
  if(i===2)html=gantt(schedule)+plan(schedule)+table('Nhật ký thực tế',filter('execution'))+table('Mẫu nhật ký theo kế hoạch',diary);
  if(i===4)html=table('Danh mục hồ sơ',data.documents)+table('Hồ sơ chất lượng và nghiệm thu',quality)+table('Phiên bản hoàn công',filter('asbuilt'))+table('Vật liệu, thí nghiệm và nghiệm thu',filter('material','test','request','acceptance'));
@@ -162,6 +173,10 @@ function openProject(p,i=0){
  render(i);
 }
 function updateQuantity(){
+ const execution=record.elements.kind.value==='execution';
+ $('#site').hidden=!execution;
+ $('#site').querySelectorAll('input').forEach(el=>el.disabled=!execution);
+ record.elements.period.type=execution?'date':'text';
  const box=record.elements.confirmed;
  box.checked=false;
  box.required=['acceptance','eligibility','payment','variation'].includes(record.elements.kind.value);

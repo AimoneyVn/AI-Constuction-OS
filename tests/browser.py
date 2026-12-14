@@ -23,7 +23,7 @@ def server(folder):
     with socket.socket() as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind(("127.0.0.1", 8765))
-    env = dict(os.environ, OS_DB=str(folder / "browser.db"))
+    env = dict(os.environ, OS_USERS="{}", OS_HOST="127.0.0.1", OS_DB=str(folder / "browser.db"))
     process = subprocess.Popen([sys.executable, "-m", "src.server"], cwd=ROOT, env=env)
     try:
         for _ in range(100):
