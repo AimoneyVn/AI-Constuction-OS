@@ -1,0 +1,91 @@
+import base64
+import json
+import os
+import secrets
+import tempfile
+import unittest
+from io import BytesIO
+from unittest.mock import patch
+from zipfile import ZipFile
+
+from docx import Document
+from fastapi.testclient import TestClient
+from openpyxl import load_workbook
+from pypdf import PdfReader
+
+from src.server import app
+
+
+class Pilot(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        env = patch.dict(os.environ, OS_DB=folder.name + "/pilot.db", OS_USERS="{}")
+        env.start()
+        self.addCleanup(env.stop)
+        self.client = TestClient(app)
+        self.addCleanup(self.client.close)
+        sample = self.client.get("/demo.xlsx").content
+        self.data = dict(file=base64.b64encode(sample).decode(), name="Mẫu",
+                         contract="Thanh toán theo xác nhận", days=2, start="2026-01-01")
+
+    def test_permissions(self):
+        password = secrets.token_hex()
+        os.environ["OS_USERS"] = json.dumps({"A": ["viewer", password], "B": ["editor", password]})
+        self.assertEqual(self.client.get("/api").status_code, 401)
+        self.client.auth = ("A", password)
+        self.assertEqual(self.client.get("/api").status_code, 200)
+        self.assertEqual(self.client.post("/api", json=self.data).status_code, 403)
+        self.client.auth = ("B", password)
+        self.assertEqual(self.client.post("/api", json=self.data).json()["actor"], "B")
+        self.assertEqual(self.client.post("/api", json=self.data,
+                         headers={"Sec-Fetch-Site": "cross-site"}).status_code, 403)
+
+    def test_invalid(self):
+        for bad in (dict(file="AAAA"), dict(contract=" "), dict(days=-1)):
+            self.assertIn(self.client.post("/api", json=self.data | bad).status_code, (400, 422))
+        self.assertEqual(self.client.get("/api").json(), [])
+
+    def test_pilot(self):
+        for name in ("Dự án 1", "Dự án 2"):
+            p = self.client.post("/api", json=self.data | dict(name=name)).json()
+            self.assertIsNone(p["diary"][0]["actual_quantity"])
+        plan = dict(start="2026-02-01", sequence=["CT02", "BT01"], durations={"BT01": 1, "CT02": 2})
+        p = self.client.post("/api/1/plan", json=plan).json()
+        self.assertEqual(p["schedule"][1]["planned_start"], "2026-02-03")
+
+        def post(kind, qty="", ref="A", period="1", status=200, confirmed=True):
+            event = dict(kind=kind, quantity=qty, code="BT01", ref=ref, zone="Z",
+                         period=period, confirmed=confirmed)
+            response = self.client.post("/api/1", json=event)
+            self.assertEqual(response.status_code, status, response.text)
+            return response.json()
+
+        post("execution", "5")
+        for kind in ("material", "test", "request"):
+            post(kind)
+        post("acceptance", "3", confirmed=False, status=400)
+        post("acceptance", "3")
+        post("asbuilt")
+        post("asbuilt", period="2")
+        post("payment", "1", status=400)
+        post("eligibility", "4", status=400)
+        post("eligibility", "2.5")
+        post("payment", "1")
+        post("payment", "1", period="2", status=400)
+        post("payment", "2", "B", "2", 400)
+        p = post("payment", "1.5", "B", "2")
+        self.assertEqual(p["finance"][0]["amount"], "2500000.0")
+        self.assertEqual(len(p["quality"][0]["versions"]), 2)
+        self.assertEqual(self.client.get("/api/2").json()["events"], [])
+        self.assertEqual(len(self.client.get("/api/1/history").json()), 2 + len(p["events"]))
+        with ZipFile(BytesIO(self.client.get("/api/1/zip").content)) as archive:
+            self.assertIsNone(archive.testzip())
+            self.assertEqual(json.loads(archive.read("project.json")), p)
+            pdf = PdfReader(BytesIO(archive.read("du-thao.pdf")))
+            self.assertIn("Cốt thép móng", pdf.pages[0].extract_text())
+            word = Document(BytesIO(archive.read("du-thao.docx")))
+            self.assertTrue(any("Cốt thép móng" in para.text for para in word.paragraphs))
+            book = load_workbook(BytesIO(archive.read("du-thao.xlsx")))
+            self.assertIn("2500000.0", [cell.value for cell in book["finance"][2]])
+            book.close()

@@ -1,0 +1,220 @@
+"""Local Phase 1 workbench for synthetic records."""
+import base64
+import hashlib
+import json
+import os
+import secrets
+from datetime import date, datetime, timezone
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile, ZIP_DEFLATED
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
+from openpyxl import Workbook
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from src import store
+from src.modules.boq_import import read_xlsx
+from src.modules.contract import analyze
+from src.modules.dossier_docx import export_docx
+from src.modules.dossier_pdf import export_pdf
+from src.modules.dossier_pipeline import build_dossier
+from src.modules.dossier_xlsx import export_xlsx
+from src.modules.final_account import summarize
+from src.modules.proposals import propose
+from src.modules.quality import review
+
+app = FastAPI()
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+
+
+def error(message, status=400):
+    return JSONResponse({"error": message}, status_code=status)
+
+
+@app.middleware("http")
+async def access(request: Request, call_next):
+    write = request.method != "GET"
+    if write and (request.headers.get("content-type", "").split(";")[0] != "application/json"
+                  or request.headers.get("sec-fetch-site") == "cross-site"):
+        return error("Yêu cầu không hợp lệ", 403)
+    if write and (not request.headers.get("content-length", "").isdigit()
+                  or int(request.headers["content-length"]) > 6_000_000):
+        return error("Dữ liệu quá lớn", 413)
+    users = json.loads(os.getenv("OS_USERS", "{}"))
+    request.state.actor = "local"
+    if users:
+        token = request.headers.get("authorization", "")
+        for name, (role, password) in users.items():
+            expected = "Basic " + base64.b64encode(f"{name}:{password}".encode()).decode()
+            if password and secrets.compare_digest(token.encode(), expected.encode()):
+                request.state.actor = name
+                if write and role != "editor":
+                    return error("Chỉ được xem", 403)
+                break
+        else:
+            return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="Construction"'})
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Frame-Options"] = "DENY"
+    return response
+
+
+@app.exception_handler(ValueError)
+async def invalid(request, exc):
+    return error(str(exc))
+
+
+@app.exception_handler(KeyError)
+async def missing(request, exc):
+    return error("Không tìm thấy dự án", 404)
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+
+
+class Project(Input):
+    name: str = Field(min_length=1, max_length=160)
+    contract: str = Field(min_length=1, max_length=100000)
+    file: str
+    start: str
+    days: int = Field(ge=1, le=365)
+
+
+class Plan(Input):
+    start: str
+    sequence: list[str]
+    durations: dict[str, int]
+
+
+class Event(Input):
+    kind: str
+    code: str
+    zone: str = Field(min_length=1)
+    ref: str = Field(min_length=1)
+    quantity: str = ""
+    notes: str = ""
+    period: str = ""
+    confirmed: bool = False
+
+
+def stamp(request):
+    return dict(actor=request.state.actor, recorded=datetime.now(timezone.utc).isoformat())
+
+
+def plan_project(p, plan):
+    if (set(plan.sequence) != set(plan.durations)
+            or any(d < 1 for d in plan.durations.values())
+            or sum(plan.durations.values()) > 5000):
+        raise ValueError("Kiểm tra thời lượng từng mã và giới hạn 5.000 ngày")
+    try:
+        dossier = build_dossier(p["rows"], p["contract_ref"], plan.sequence,
+                                date.fromisoformat(plan.start), plan.durations)
+    except OverflowError as exc:
+        raise ValueError("Ngày ngoài phạm vi") from exc
+    p.update(json.loads(json.dumps(dossier, default=str)))
+    return p
+
+
+@app.get("/")
+def home():
+    return FileResponse(Path(__file__).resolve().parents[1] / "frontend/app.html")
+
+
+@app.get("/demo.xlsx")
+def demo():
+    book = Workbook()
+    sheet = book.active
+    sheet.append(["Mã", "Tên công việc", "ĐVT", "Khối lượng", "Đơn giá"])
+    sheet.append(["BT01", "Bê tông lót", "m³", 12, 1000000])
+    sheet.append(["CT02", "Cốt thép móng", "kg", 500, 18000])
+    data = BytesIO()
+    book.save(data)
+    return Response(data.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": "attachment; filename=demo.xlsx"})
+
+
+@app.get("/api")
+def projects():
+    return store.listing()
+
+
+@app.post("/api")
+def create(data: Project, request: Request):
+    raw = base64.b64decode(data.file, validate=True)
+    try:
+        with ZipFile(BytesIO(raw)) as archive:
+            if sum(f.file_size for f in archive.infolist()) > 16_000_000:
+                raise ValueError("Excel quá lớn")
+        rows = read_xlsx(BytesIO(raw))
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("Không đọc được XLSX") from exc
+    if len(rows) > 500:
+        raise ValueError("Giới hạn 500 mã BOQ")
+    for row in rows:
+        for key in ("quantity", "unit_price"):
+            if not -18 <= row[key].as_tuple().exponent <= 30:
+                raise ValueError("Sai độ chính xác")
+            row[key] = format(row[key], "f")
+        row["price"] = row["unit_price"]
+    sequence = [r["code"] for r in rows]
+    p = dict(name=data.name, contract=data.contract, clauses=analyze(data.contract),
+             contract_ref=hashlib.sha256(data.contract.encode()).hexdigest(),
+             boq_sha256=hashlib.sha256(raw).hexdigest(), rows=rows, proposals=propose(rows),
+             events=[], quality=[], finance=summarize(rows, []), **stamp(request))
+    return store.create(plan_project(p, Plan(start=data.start, sequence=sequence,
+                                            durations=dict.fromkeys(sequence, data.days))))
+
+
+@app.get("/api/{pid}")
+def project(pid: int):
+    return store.get(pid)
+
+
+@app.get("/api/{pid}/history")
+def revisions(pid: int):
+    return store.history(pid)
+
+
+@app.post("/api/{pid}/plan")
+def reschedule(pid: int, plan: Plan, request: Request):
+    return store.update(pid, lambda p: plan_project(p | stamp(request), plan))
+
+
+@app.post("/api/{pid}")
+def record(pid: int, event: Event, request: Request):
+    def append(p):
+        if event.code not in {r["code"] for r in p["rows"]}:
+            raise ValueError("Không có mã BOQ này")
+        if event.kind in ("acceptance", "variation", "payment", "eligibility") and not event.confirmed:
+            raise ValueError("Cần xác nhận đã có chứng từ được duyệt")
+        audit = stamp(request)
+        p["events"].append(event.model_dump() | audit)
+        p.update(audit, quality=review(p["events"]), finance=summarize(p["rows"], p["events"]))
+        return p
+    return store.update(pid, append)
+
+
+@app.get("/api/{pid}/zip")
+def download(pid: int):
+    p = store.get(pid)
+    data = BytesIO()
+    with TemporaryDirectory() as folder, ZipFile(data, "w", ZIP_DEFLATED) as archive:
+        for ext, export in (("docx", export_docx), ("xlsx", export_xlsx), ("pdf", export_pdf)):
+            path = Path(folder) / f"du-thao.{ext}"
+            export(p, path)
+            archive.write(path, path.name)
+        archive.writestr("project.json", json.dumps(p, ensure_ascii=False, indent=2))
+    return Response(data.getvalue(), media_type="application/zip", headers={
+        "Content-Disposition": f"attachment; filename=project-{pid}-{secrets.token_hex(5)}.zip"})
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host=os.getenv("OS_HOST", "127.0.0.1"), port=8765)

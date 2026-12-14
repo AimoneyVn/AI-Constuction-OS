@@ -22,7 +22,7 @@ def review(events):
         if not isinstance(event, dict) or not isinstance(event.get("kind"), str):
             raise ValueError("Thiếu loại hồ sơ")
         kind = event["kind"]
-        if kind in ("variation", "payment"):
+        if kind in ("variation", "payment", "eligibility"):
             continue
         if kind not in CATEGORIES:
             raise ValueError("Loại hồ sơ không hợp lệ")

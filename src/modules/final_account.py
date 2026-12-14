@@ -42,10 +42,10 @@ def summarize(rows, events):
                 raise ValueError(f"BOQ trùng hoặc không hợp lệ: {code}")
             totals[code] = dict(quantity=quantity, price=price, ceiling=quantity,
                                 variation=Decimal(0), executed=Decimal(0),
-                                accepted=Decimal(0), allocated=Decimal(0))
+                                accepted=Decimal(0), eligible=Decimal(0), allocated=Decimal(0))
 
         fields = {"execution": "executed", "acceptance": "accepted",
-                  "payment": "allocated", "variation": "variation"}
+                  "eligibility": "eligible", "payment": "allocated", "variation": "variation"}
         for event in events:
             kind = event.get("kind")
             if kind not in fields:
@@ -68,7 +68,7 @@ def summarize(rows, events):
             total["ceiling"] = total["quantity"] + total["variation"]
             if total["executed"] > total["ceiling"]:
                 raise ValueError(f"Vượt khối lượng hợp đồng đã điều chỉnh: {code}")
-            if not local["allocated"] <= local["accepted"] <= local["executed"]:
+            if not local["allocated"] <= local["eligible"] <= local["accepted"] <= local["executed"]:
                 raise ValueError(f"Vượt khối lượng tại {code}, {zone}")
             if kind == "payment":
                 periods[code][_field(event, "period")] += qty
@@ -76,7 +76,6 @@ def summarize(rows, events):
         result = []
         for code, total in totals.items():
             # Inputs are confirmed and checked against the adjusted ceiling.
-            total["eligible"] = total["accepted"]
             total["remaining"] = total["eligible"] - total["allocated"]
             total["amount"] = total["allocated"] * total["price"]
             total["final_amount"] = total["eligible"] * total["price"]

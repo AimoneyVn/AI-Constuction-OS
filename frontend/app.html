@@ -90,8 +90,8 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 <script>
 'use strict';
 const $=s=>document.querySelector(s), projects=$('#projects'), create=$('#create'), record=$('#record');
-const kinds={execution:'Nhật ký thi công',material:'Vật liệu',test:'Thí nghiệm',request:'Yêu cầu nghiệm thu',acceptance:'Nghiệm thu',asbuilt:'Hoàn công',variation:'Phát sinh',payment:'Thanh toán'};
-const labels={ceiling:'Giới hạn',allocated:'Đã phân bổ',final_amount:'Giá trị quyết toán',periods:'Các đợt', ...kinds,code:'Mã',boq_code:'Mã BOQ',work:'Công việc',description:'Công việc',unit:'Đơn vị',price:'Đơn giá',quantity:'Khối lượng',unit_price:'Đơn giá',kind:'Loại',zone:'Vị trí',period:'Ngày / đợt',ref:'Chứng từ',notes:'Chi tiết',line:'Dòng',topic:'Chủ đề',quote:'Trích dẫn',planned_date:'Ngày dự kiến',planned_work:'Kế hoạch',actual_work:'Thực hiện',actual_quantity:'KL thực tế',personnel:'Nhân lực',equipment:'Thiết bị',weather:'Thời tiết',evidence_ref:'Bằng chứng',status:'Trạng thái',missing:'Còn thiếu',contract:'Hợp đồng',executed:'Thực hiện',accepted:'Nghiệm thu',eligible:'Đủ điều kiện',paid:'Đã phân bổ',remaining:'Còn lại',amount:'Giá trị'};
+const kinds={execution:'Nhật ký thi công',material:'Vật liệu',test:'Thí nghiệm',request:'Yêu cầu nghiệm thu',acceptance:'Nghiệm thu',asbuilt:'Hoàn công',variation:'Phát sinh',eligibility:'Xác nhận đủ điều kiện thanh toán',payment:'Thanh toán'};
+const labels={category:'Nhóm',predecessor:'Công việc trước',reason:'Lý do',actor:'Người nhập',recorded:'Thời điểm',confirmed:'Đã đối chiếu',documents:'Hồ sơ',planned_start:'Bắt đầu',planned_end:'Kết thúc',planned_quantity:'KL dự kiến',document_id:'Mã hồ sơ',title:'Tên hồ sơ',contract_ref:'Mã băm hợp đồng',versions:'Phiên bản',records:'Chi tiết',drafts:'Dự thảo',reviewer:'Người duyệt',accepted_quantity:'KL nghiệm thu',inspection_date:'Ngày nghiệm thu',ceiling:'Giới hạn',allocated:'Đã phân bổ',final_amount:'Giá trị quyết toán',periods:'Các đợt', ...kinds,code:'Mã',boq_code:'Mã BOQ',work:'Công việc',description:'Công việc',unit:'Đơn vị',price:'Đơn giá',quantity:'Khối lượng',unit_price:'Đơn giá',kind:'Loại',zone:'Vị trí',period:'Ngày / đợt',ref:'Chứng từ',notes:'Chi tiết',line:'Dòng',topic:'Chủ đề',quote:'Trích dẫn',planned_date:'Ngày dự kiến',planned_work:'Kế hoạch',actual_work:'Thực hiện',actual_quantity:'KL thực tế',personnel:'Nhân lực',equipment:'Thiết bị',weather:'Thời tiết',evidence_ref:'Bằng chứng',status:'Trạng thái',missing:'Còn thiếu',contract:'Hợp đồng',executed:'Thực hiện',accepted:'Nghiệm thu',eligible:'Đủ điều kiện',paid:'Đã phân bổ',remaining:'Còn lại',amount:'Giá trị'};
 const tabs=['Tổng quan','Dự toán','Tiến độ','Ghi nhận','Chất lượng','Quyết toán'];
 let data,tab=0;
 const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -144,10 +144,10 @@ function render(i){
  $('#history').innerHTML=i===3?table('Lịch sử ghi nhận',events.slice().reverse()):'';
  let html='';
  if(i===0)html='<div class="grid">'+[['Công việc',rows],['Mẫu nhật ký',diary],['Lần nghiệm thu',filter('acceptance')],['Ghi nhận thanh toán',filter('payment')]].map(([name,list])=>'<div class="card"><small>'+name+'</small><strong class="stat">'+list.length+'</strong></div>').join('')+'</div>'+gantt(schedule)+table('Ghi nhận gần nhất',events.slice(-5).reverse());
- if(i===1)html=table('Đề xuất công việc',data.proposals)+table('Dự toán',rows)+table('Trích dẫn hợp đồng',clauses)+card('Nội dung hợp đồng','<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(contract)+'</div>');
+ if(i===1)html=table('Đề xuất công việc',data.proposals)+table('Dự toán',rows.map(({price,...rest})=>rest))+table('Trích dẫn hợp đồng',clauses)+card('Nội dung hợp đồng','<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(contract)+'</div>');
  if(i===2)html=gantt(schedule)+plan(schedule)+table('Nhật ký thực tế',filter('execution'))+table('Mẫu nhật ký theo kế hoạch',diary);
  if(i===4)html=table('Danh mục hồ sơ',data.documents)+table('Hồ sơ chất lượng và nghiệm thu',quality)+table('Phiên bản hoàn công',filter('asbuilt'))+table('Vật liệu, thí nghiệm và nghiệm thu',filter('material','test','request','acceptance'));
- if(i===5)html=table('Tổng hợp quyết toán dự thảo',finance)+table('Phát sinh và thanh toán theo đợt',filter('variation','payment'));
+ if(i===5)html=table('Tổng hợp quyết toán dự thảo',finance)+table('Phát sinh và thanh toán theo đợt',filter('variation','eligibility','payment'));
  $('#view').innerHTML=html;
 }
 function openProject(p,i=0){
@@ -164,10 +164,10 @@ function openProject(p,i=0){
 function updateQuantity(){
  const box=record.elements.confirmed;
  box.checked=false;
- box.required=['acceptance','payment','variation'].includes(record.elements.kind.value);
+ box.required=['acceptance','eligibility','payment','variation'].includes(record.elements.kind.value);
  box.parentElement.hidden=!box.required;
  const field=record.elements.quantity;
- field.required=['execution','acceptance','payment','variation'].includes(record.elements.kind.value);
+ field.required=['execution','acceptance','eligibility','payment','variation'].includes(record.elements.kind.value);
  field.parentElement.hidden=!field.required;
  if(!field.required)field.value='';
 }

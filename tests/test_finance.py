@@ -12,10 +12,11 @@ def event(kind, quantity, ref="A", zone="Z", period="1"):
 class FinanceTests(unittest.TestCase):
     rows = [dict(code="X", quantity="1", price="0.35")]
     history = [event("execution", "0.8"), event("acceptance", "0.4"),
-               event("payment", "0.1")]
+               event("eligibility", "0.4"), event("payment", "0.1")]
 
     def test_partial_and_periods(self):
         events = self.history + [event("acceptance", "0.3", "B"),
+                                 event("eligibility", "0.3", "B"),
                                  event("payment", "0.2", "B", period="2"),
                                  {"kind": "diary"}]
         with localcontext() as ctx:
