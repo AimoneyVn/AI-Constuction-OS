@@ -3,3 +3,5 @@
 Install with `python -m pip install -r requirements-phase1.txt`.
 Run `python -m unittest discover -s tests -v` from repository root.
 The dependency regression test fails if Word or Excel libraries are absent, preventing a green suite based solely on skipped export tests. CI must install these dependencies before running the suite. Synthetic data only; exported records are drafts.
+
+GitHub Actions `tests.yml` installs `requirements-phase1.txt` before unittest discovery. CI must pass with export dependencies installed; a missing dependency is a failure.
