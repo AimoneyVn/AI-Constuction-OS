@@ -1,0 +1,11 @@
+**
+!requirements-phase1.txt
+!src/
+!src/**
+!frontend/
+!frontend/**
+**/__pycache__/
+**/*.pyc
+**/*.db*
+**/*.sqlite*
+**/.env*
