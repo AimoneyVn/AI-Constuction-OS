@@ -83,3 +83,18 @@ class DataTests(unittest.TestCase):
         for statement in ("UPDATE change_request SET status='pending' WHERE id='v'", "DELETE FROM approved_quantity_variation", "UPDATE boq SET quantity=200 WHERE id='b'"):
             with self.assertRaises(sqlite3.IntegrityError):
                 self.db.execute(statement)
+
+    def test_replace_event_rejected(self):
+        self.db.execute('PRAGMA recursive_triggers=OFF')
+        self.add('e','executed',100)
+        self.add('a','accepted',80)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT OR REPLACE INTO event VALUES('e','s','executed',1,'synthetic')")
+        self.assertEqual(self.db.execute("SELECT qty FROM event WHERE id='e'").fetchone(),(100,))
+    def test_replace_variation_rejected(self):
+        self.db.execute('PRAGMA recursive_triggers=OFF')
+        self.db.execute("INSERT INTO change_request VALUES('v','p','demo','approved')")
+        self.db.execute("INSERT INTO approved_quantity_variation VALUES('v1','b','v',30,'synthetic')")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT OR REPLACE INTO approved_quantity_variation VALUES('v2','b','v',1,'synthetic')")
+        self.assertEqual(self.db.execute('SELECT id,qty FROM approved_quantity_variation').fetchone(),('v1',30))
