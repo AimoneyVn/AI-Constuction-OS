@@ -66,3 +66,48 @@ class ExportTests(unittest.TestCase):
             self.assertFalse(path.exists())
             export_xlsx(dossier, path)
             self.assertTrue(path.exists())
+
+    def test_publication_failures_clean_staging(self):
+        from unittest.mock import patch
+        dossier = {key: [] for key in ("register", "schedule", "diary", "documents")}
+        for operation in ("fsync", "link"):
+            with self.subTest(operation=operation), TemporaryDirectory() as folder:
+                path = Path(folder) / "draft.xlsx"
+                with patch("src.modules.dossier_xlsx.os." + operation,
+                           side_effect=OSError("synthetic failure")):
+                    with self.assertRaises(OSError):
+                        export_xlsx(dossier, path)
+                self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_concurrent_publication_preserves_winner(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from unittest.mock import patch
+        import os
+        real_link = os.link
+        barrier = Barrier(2)
+        def synchronized_link(source, target):
+            barrier.wait(timeout=10)
+            real_link(source, target)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "draft.xlsx"
+            def publish(value):
+                dossier = {key: [{"value": value}] for key in
+                           ("register", "schedule", "diary", "documents")}
+                try:
+                    export_xlsx(dossier, path)
+                    return value
+                except FileExistsError:
+                    return None
+            with patch("src.modules.dossier_xlsx.os.link", synchronized_link):
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    results = list(pool.map(publish, ["DEMO-A", "DEMO-B"]))
+            winners = [value for value in results if value is not None]
+            self.assertEqual(len(winners), 1)
+            self.assertEqual(list(Path(folder).iterdir()), [path])
+            book = load_workbook(path)
+            try:
+                for sheet in book:
+                    self.assertEqual(sheet["A2"].value, winners[0])
+            finally:
+                book.close()
