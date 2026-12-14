@@ -11,3 +11,5 @@ XLSX regression coverage includes sparse rows across all four sheets and seriali
 XLSX publication now stages in the destination directory, flushes and fsyncs the workbook, then creates the destination with an exclusive hard link. Regression tests cover fsync/link failure cleanup and two concurrent writers. Requires a filesystem supporting hard links; unsupported filesystems fail without a non-atomic fallback. Abrupt termination may leave a staging file; directory metadata is not fsynced, so power-loss durability is not guaranteed.
 
 DOCX now uses the same staged, fsynced, exclusive hard-link publication strategy and filesystem limitations as XLSX. Regression tests simulate partial serialization, fsync and link failures, verify retry and cleanup, and check concurrent publication and preservation of existing bytes. All examples are synthetic drafts; no approval is implied.
+
+DOCX rejects empty dossiers and mixed draft/non-draft documents without publishing a file. Regression coverage checks rejection, absence of temporary output, and successful retry with a synthetic draft.
