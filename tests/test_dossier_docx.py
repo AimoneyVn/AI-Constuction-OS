@@ -63,3 +63,15 @@ class WordTests(unittest.TestCase):
             before = path.read_bytes()
             self.assertIsNone(publish("Synthetic C"))
             self.assertEqual(path.read_bytes(), before)
+
+    def test_empty_or_non_draft_dossier_does_not_publish(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "draft.docx"
+            draft = {"status": "draft", "title": "Synthetic"}
+            for documents in ([], [draft, {"status": "approved", "title": "Synthetic"}]):
+                with self.subTest(documents=documents):
+                    with self.assertRaises(ValueError):
+                        export_docx({"documents": documents}, path)
+                    self.assertEqual(list(Path(folder).iterdir()), [])
+            export_docx({"documents": [draft]}, path)
+            self.assertEqual(Document(path).paragraphs[0].text, "Synthetic")
