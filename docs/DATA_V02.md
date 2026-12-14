@@ -6,3 +6,6 @@ Insert triggers reject cross-project location parents, batch locations/revisions
 
 ## Contract eligibility ceiling
 Eligibility totals across all scopes of a BOQ cannot exceed its immutable baseline plus recorded positive approved variations. Execution and acceptance may exceed baseline to preserve factual records. Variations require an existing approved same-project change and nonblank approval reference; one entry per change and BOQ. Referenced changes and variation entries are immutable. Approval status and references are externally supplied, not authenticated by this prototype. Negative variations, reversals, payment periods, spatial overlap and migration remain unsupported. This ceiling is a conservative prototype policy, not a universal contractual rule.
+
+## Ledger hardening
+BEFORE INSERT guards reject duplicate event IDs and variation IDs or business keys, including INSERT OR REPLACE with recursive triggers disabled. The reduction extension has an equivalent guard. Existing databases need a migration; this change applies to fresh schema loads. Foreign keys must still be enabled per connection.
