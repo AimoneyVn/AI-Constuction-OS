@@ -1,6 +1,6 @@
 """Synthetic draft dossier export, with spreadsheet formula injection protection."""
 from pathlib import Path
-from tempfile import TemporaryFile
+from tempfile import NamedTemporaryFile
 import os
 from decimal import Decimal
 
@@ -25,20 +25,19 @@ def export_xlsx(dossier, path):
                     if isinstance(value, str):
                         cell.data_type = "s"
             sheet.freeze_panes = "A2"
-        # Exclusive creation prevents replacing historical exports.
-        # Stage serialization before publishing any destination file.
-        with TemporaryFile() as staged:
-            book.save(staged)
-            staged.seek(0)
-            from shutil import copyfileobj
-            with open(path, "xb") as output:
-                try:
-                    copyfileobj(staged, output)
-                    output.flush()
-                    os.fsync(output.fileno())
-                except BaseException:
-                    output.close()
-                    Path(path).unlink()
-                    raise
+        # Publish only a complete workbook; hard linking never replaces a target.
+        destination = Path(path)
+        staged_path = None
+        try:
+            with NamedTemporaryFile(dir=destination.parent, suffix=".xlsx.tmp",
+                                    delete=False) as staged:
+                staged_path = Path(staged.name)
+                book.save(staged)
+                staged.flush()
+                os.fsync(staged.fileno())
+            os.link(staged_path, destination)
+        finally:
+            if staged_path is not None:
+                staged_path.unlink(missing_ok=True)
     finally:
         book.close()
