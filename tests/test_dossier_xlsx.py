@@ -1,0 +1,37 @@
+import unittest
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from src.modules.dossier_pipeline import build_dossier
+from src.modules.dossier_xlsx import export_xlsx
+
+try:
+    from openpyxl import load_workbook
+except ImportError:
+    load_workbook = None
+
+@unittest.skipIf(load_workbook is None, "openpyxl required")
+class ExportTests(unittest.TestCase):
+    def test_roundtrip_and_no_overwrite(self):
+        rows = [dict(code="DEMO", description="=1+1", unit="m2",
+                     quantity="1.234567890123456789", unit_price="2")]
+        dossier = build_dossier(rows, "DEMO", ["DEMO"], date(2026,1,1), {"DEMO":1})
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "draft.xlsx"
+            export_xlsx(dossier, path)
+            original = path.read_bytes()
+            with self.assertRaises(FileExistsError):
+                export_xlsx(dossier, path)
+            self.assertEqual(path.read_bytes(), original)
+            book = load_workbook(path)
+            try:
+                self.assertEqual(book.sheetnames, ["register","schedule","diary","documents"])
+                sheet = book["documents"]
+                cols = {c.value:c.column for c in sheet[1]}
+                self.assertEqual(sheet.cell(2,cols["work"]).data_type,"s")
+                self.assertEqual(sheet.cell(2,cols["work"]).value,"=1+1")
+                self.assertEqual(sheet.cell(2,cols["planned_quantity"]).value,"1.234567890123456789")
+                self.assertIsNone(sheet.cell(2,cols["accepted_quantity"]).value)
+                self.assertEqual(sheet.max_row,3)
+            finally:
+                book.close()
