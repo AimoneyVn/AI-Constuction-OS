@@ -49,7 +49,7 @@ class Pilot(unittest.TestCase):
         self.client.auth = ("A", password)
         self.assertEqual([p["id"] for p in self.client.get("/api").json()], [2])
         self.assertEqual(self.client.post("/api", json=self.data).status_code, 403)
-        for suffix in ("", "/zip", "/history"):
+        for suffix in ("", "/zip", "/history", "/preview"):
             self.assertEqual(self.client.get("/api/01" + suffix).status_code, 404)
             self.assertEqual(self.client.get("/api/2" + suffix).status_code, 200)
         for suffix in ("", "/plan"):
@@ -57,6 +57,25 @@ class Pilot(unittest.TestCase):
         event = dict(kind="execution", code="BT01", period="2026-03-01", ref="NK",
                      zone="A", quantity="1", personnel="4", weather="Mưa", equipment="Máy trộn")
         self.assertEqual(self.client.post("/api/2", json=event).json()["events"][0]["weather"], "Mưa")
+
+    def test_custom_forms_keep_requests_after_reschedule(self):
+        self.client.post("/api", json=self.data)
+        for ref in ("YC1", "YC2"):
+            event = dict(kind="request", code="BT01", period="2026-03-01",
+                         zone="A", ref=ref, quantity="1")
+            self.assertEqual(self.client.post("/api/1", json=event).status_code, 200)
+        titles = dict(request="Phiếu kiểm tra", minutes="Biên bản thử nghiệm")
+        self.client.post("/api/1/templates", json=titles).raise_for_status()
+        plan = dict(start="2026-03-01", sequence=["CT02", "BT01"], durations={"BT01": 1, "CT02": 2})
+        forms = self.client.post("/api/1/plan", json=plan).json()["documents"]
+        self.assertEqual(len(forms), 6)
+        self.assertEqual(forms[-1]["request_ref"], "YC2")
+        self.assertIsNone(forms[-1]["accepted_quantity"])
+        pdf = PdfReader(BytesIO(self.client.get("/api/1/preview").content))
+        self.assertIn(titles["minutes"], pdf.pages[-1].extract_text())
+        self.assertIn("YC2", pdf.pages[-1].extract_text())
+        self.assertNotEqual(self.client.get("/api/1/history").json()[0]["documents"][0]["title"],
+                            titles["request"])
 
     def test_invalid(self):
         for bad in (dict(file="AAAA"), dict(contract=" "), dict(days=-1)):

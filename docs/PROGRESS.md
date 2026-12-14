@@ -9,3 +9,4 @@ Nhánh feature/phase1, [PR nháp số 1](https://github.com/AimoneyVn/AI-Constuc
 - Chỉ sử dụng dữ liệu giả lập. Chưa có đánh giá bảo mật độc lập hoặc xác nhận bàn giao của người có thẩm quyền.
 - Đã thêm giới hạn ID dự án qua OS_USERS, thông tin công trình, hạng mục, nhà thầu, gói việc và các trường nhật ký thực tế.
 - Kiểm thử mới nhất tại máy phát triển đạt 69/69 và Chromium, gồm kiểm soát danh sách, chi tiết, lịch sử, ZIP, sửa lịch và ghi nhận theo dự án.
+- Đã kiểm tra 70/70 và Chromium sau khi thêm tiêu đề tùy chỉnh, xem trước PDF và biên bản dự thảo riêng từng phiếu. Đổi lịch giữ tham chiếu yêu cầu và không tự điền kết luận. Mẫu mới chỉ cho đổi tiêu đề.

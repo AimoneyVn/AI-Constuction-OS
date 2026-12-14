@@ -11,6 +11,8 @@ def export_docx(dossier, path):
         doc.add_paragraph("DỰ THẢO — CHƯA PHÊ DUYỆT")
         for label, key in (
             ("Mã hồ sơ", "document_id"), ("Hợp đồng", "contract_ref"),
+            ("Vị trí", "zone"), ("Phiếu yêu cầu", "request_ref"),
+            ("Kỳ yêu cầu", "request_period"), ("Khối lượng yêu cầu", "requested_quantity"),
             ("Mã BOQ", "boq_code"), ("Công việc", "work"),
             ("Đơn vị", "unit"), ("Khối lượng kế hoạch", "planned_quantity"),
             ("Ngày nghiệm thu", "inspection_date"), ("Khối lượng thực hiện", "actual_quantity"),

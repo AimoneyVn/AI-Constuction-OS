@@ -15,7 +15,9 @@ _FONT = "DossierVN"
 _render_lock = Lock()
 _FIELDS = (
     ("Mã hồ sơ", "document_id"), ("Hợp đồng", "contract_ref"),
-    ("Mã BOQ", "boq_code"), ("Công việc", "work"),
+    ("Vị trí", "zone"), ("Phiếu yêu cầu", "request_ref"),
+            ("Kỳ yêu cầu", "request_period"), ("Khối lượng yêu cầu", "requested_quantity"),
+            ("Mã BOQ", "boq_code"), ("Công việc", "work"),
     ("Đơn vị", "unit"), ("Khối lượng kế hoạch", "planned_quantity"),
     ("Bắt đầu dự kiến", "planned_start"), ("Kết thúc dự kiến", "planned_end"),
     ("Ngày nghiệm thu", "inspection_date"), ("Khối lượng thực hiện", "actual_quantity"),

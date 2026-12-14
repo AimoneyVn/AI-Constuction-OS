@@ -29,3 +29,4 @@ Trên hệ điều hành khác, đặt DOSSIER_FONT tới tệp DejaVuSans.ttf. 
 5. Tải ZIP và mở ba tệp dự thảo cùng project.json. Dùng GET /api/{id}/history để đối chiếu các phiên bản. Không dùng bản thử để ký hoặc chi tiền.
 
 Xem [trạng thái](docs/PROGRESS.md) và [kiến trúc](docs/ARCHITECTURE.md).
+Trong Chất lượng, sửa hai tiêu đề biểu mẫu, lưu và chọn Xem trước PDF. Mỗi phiếu yêu cầu tạo thêm một biên bản dự thảo theo vị trí. Ngày nghiệm thu, kết luận và khối lượng được nghiệm thu vẫn để trống để người có thẩm quyền kiểm tra.

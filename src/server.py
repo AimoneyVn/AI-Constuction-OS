@@ -24,6 +24,7 @@ from src.modules.dossier_pdf import export_pdf
 from src.modules.dossier_pipeline import build_dossier
 from src.modules.dossier_xlsx import export_xlsx
 from src.modules.final_account import summarize
+from src.modules.forms import apply_forms
 from src.modules.proposals import propose
 from src.modules.quality import review
 
@@ -140,7 +141,7 @@ def plan_project(p, plan):
     except OverflowError as exc:
         raise ValueError("Ngày ngoài phạm vi") from exc
     p.update(json.loads(json.dumps(dossier, default=str)))
-    return p
+    return apply_forms(p)
 
 
 @app.get("/")
@@ -226,8 +227,28 @@ def record(pid: int, event: Event, request: Request):
         audit = stamp(request)
         p["events"].append(event.model_dump() | audit)
         p.update(audit, quality=review(p["events"]), finance=summarize(p["rows"], p["events"]))
-        return p
+        return apply_forms(p)
     return store.update(pid, append)
+
+
+class Templates(Input):
+    request: str = Field(min_length=1, max_length=140, pattern=r"^[^\x00-\x1f]+$")
+    minutes: str = Field(min_length=1, max_length=140, pattern=r"^[^\x00-\x1f]+$")
+
+
+@app.post("/api/{pid}/templates")
+def customize(pid: int, titles: Templates, request: Request):
+    return store.update(pid, lambda p: apply_forms(p | stamp(request) | {"templates": titles.model_dump()}))
+
+
+@app.get("/api/{pid}/preview")
+def preview(pid: int):
+    project = store.get(pid)
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "draft.pdf"
+        export_pdf(project, path)
+        return Response(path.read_bytes(), media_type="application/pdf",
+                        headers={"Content-Disposition": "inline; filename=draft.pdf"})
 
 
 @app.get("/api/{pid}/zip")

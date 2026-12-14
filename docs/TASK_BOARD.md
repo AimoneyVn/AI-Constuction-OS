@@ -6,5 +6,5 @@
 | 03, 04 | Excel Việt/Anh, trích dẫn, đề xuất từ khóa, Gantt chỉnh được | Ánh xạ thủ công nhiều trang, AI có dẫn nguồn, nhiều nhánh tiến độ |
 | 05–07 | Nhật ký, tham chiếu vật liệu, thí nghiệm, yêu cầu, phiên bản bản vẽ | Lưu tệp gốc, kiểm tra chữ ký, quy trình sửa sai |
 | 08 | Đối chiếu theo vị trí, nhiều đợt và phát sinh | Đơn giá phát sinh riêng, điều khoản thuế, tạm ứng, bảo hành theo xác nhận |
-| 09, 10 | Giao diện Việt, xuất hàng loạt dự thảo trong ZIP | Mẫu tùy chỉnh, xem trước từng tệp, xuất từng lần nghiệm thu |
+| 09, 10 | Giao diện Việt, xuất hàng loạt dự thảo trong ZIP | Mẫu bố cục tùy chỉnh, xuất riêng từng tệp |
 | 11, 12 | Unittest, Chromium, Docker, GitHub Actions | Kiểm định bảo mật độc lập, thử phục hồi dữ liệu, nghiệm thu người dùng |
