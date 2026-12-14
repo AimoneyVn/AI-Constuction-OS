@@ -1,2 +1,26 @@
-"""boq_import: planned module; not implemented."""
-STATUS = "scaffold"
+"""Validate imported BOQ rows; draft only, no approval."""
+from decimal import Decimal, InvalidOperation
+
+def validate_rows(rows):
+    """Return normalized rows or reject the entire batch."""
+    result = []
+    seen = set()
+    for number, row in enumerate(rows, 2):
+        code = str(row.get("code") or "").strip()
+        description = str(row.get("description") or "").strip()
+        unit = str(row.get("unit") or "").strip()
+        if not code or not description or not unit or code in seen:
+            raise ValueError(f"Invalid or duplicate BOQ row {number}")
+        try:
+            quantity = Decimal(str(row.get("quantity")))
+            price = Decimal(str(row.get("unit_price")))
+        except InvalidOperation as exc:
+            raise ValueError(f"Invalid number at row {number}") from exc
+        if not quantity.is_finite() or not price.is_finite() or quantity <= 0 or price < 0:
+            raise ValueError(f"Invalid quantity or price at row {number}")
+        seen.add(code)
+        result.append(dict(code=code, description=description, unit=unit,
+                           quantity=quantity, unit_price=price))
+    if not result:
+        raise ValueError("Empty BOQ")
+    return result
