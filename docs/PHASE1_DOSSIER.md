@@ -1,0 +1,2 @@
+# Phase 1 dossier checks
+Use Document(project_id, scope_id, kind, reference) and missing_documents with a user-configured checklist. Missing kinds are sorted and deduplicated. References from another project or scope and blank references do not satisfy requirements. Presence does not establish authenticity or approval. No statutory checklist is assumed. Synthetic data only. Run python -m unittest discover -s tests -v. Persistence, exports and UI remain future work.
