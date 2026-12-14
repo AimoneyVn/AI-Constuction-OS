@@ -13,3 +13,5 @@ XLSX publication now stages in the destination directory, flushes and fsyncs the
 DOCX now uses the same staged, fsynced, exclusive hard-link publication strategy and filesystem limitations as XLSX. Regression tests simulate partial serialization, fsync and link failures, verify retry and cleanup, and check concurrent publication and preservation of existing bytes. All examples are synthetic drafts; no approval is implied.
 
 DOCX rejects empty dossiers and mixed draft/non-draft documents without publishing a file. Regression coverage checks rejection, absence of temporary output, and successful retry with a synthetic draft.
+
+XLSX rejects text exceeding 32767 UTF-16 code units before openpyxl can silently truncate it, including headers and joined lists. This conservative limit also covers supplementary Unicode characters. Tests cover rejection, historical file preservation and exact boundary roundtrip. Oversized data must be corrected or split explicitly by the caller; no automatic truncation.
