@@ -111,3 +111,35 @@ class ExportTests(unittest.TestCase):
                     self.assertEqual(sheet["A2"].value, winners[0])
             finally:
                 book.close()
+
+    def test_cell_text_limit_rejects_without_publication(self):
+        for row in ({"value": "a" * 32768},
+                    {"value": ["a" * 32767, "b"]},
+                    {"value": "😀" * 16384},
+                    {"a" * 32768: "value"}):
+            with self.subTest(kind=len(next(iter(row)))), TemporaryDirectory() as folder:
+                path = Path(folder) / "draft.xlsx"
+                dossier = {key: [row] for key in
+                           ("register", "schedule", "diary", "documents")}
+                with self.assertRaisesRegex(ValueError, "32767"):
+                    export_xlsx(dossier, path)
+                self.assertEqual(list(Path(folder).iterdir()), [])
+                original = b"synthetic historical file"
+                path.write_bytes(original)
+                with self.assertRaisesRegex(ValueError, "32767"):
+                    export_xlsx(dossier, path)
+                self.assertEqual(path.read_bytes(), original)
+
+    def test_cell_text_limit_roundtrip(self):
+        value = "ế" * 32765 + "😀"
+        dossier = {key: [{"value": value}] for key in
+                   ("register", "schedule", "diary", "documents")}
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "draft.xlsx"
+            export_xlsx(dossier, path)
+            book = load_workbook(path)
+            try:
+                for sheet in book:
+                    self.assertEqual(sheet["A2"].value, value)
+            finally:
+                book.close()
