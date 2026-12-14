@@ -59,3 +59,7 @@ BEGIN
  (SELECT b.quantity + COALESCE((SELECT SUM(v.qty) FROM approved_quantity_variation v WHERE v.boq_id=b.id),0) FROM boq b JOIN scope s ON s.boq_id=b.id WHERE s.id=NEW.scope_id)
  THEN RAISE(ABORT,'eligibility exceeds contract ceiling') END;
 END;
+
+-- Reject replacement before SQLite conflict resolution, even with recursive_triggers off.
+CREATE TRIGGER event_no_replace BEFORE INSERT ON event WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM event WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable event identity'); END;
+CREATE TRIGGER variation_no_replace BEFORE INSERT ON approved_quantity_variation WHEN EXISTS(SELECT 1 FROM approved_quantity_variation WHERE id=NEW.id OR (boq_id=NEW.boq_id AND change_id=NEW.change_id)) BEGIN SELECT RAISE(ABORT,'immutable variation identity'); END;
