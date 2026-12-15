@@ -263,6 +263,12 @@ def verify_restart(page, folder, snapshot, original):
     with page.expect_response(project_url + "/checklist") as checked:
         form.locator("button").click()
     assert checked.value.json()["checklists"][0]["missing"] == ["test"]
+    page.get_by_role("button", name="Phiên bản", exact=True).click()
+    expect(page.get_by_role("link", name="Tải ZIP phiên bản")).to_have_count(3)
+    with page.expect_download() as old:
+        page.get_by_role("link", name="Tải ZIP phiên bản").last.click()
+    with ZipFile(old.value.path()) as archive:
+        assert json.loads(archive.read("project.json")) == demo
     assert not errors, errors
 
 

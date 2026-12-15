@@ -124,7 +124,7 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 const $=s=>document.querySelector(s), projects=$('#projects'), create=$('#create'), record=$('#record');
 const kinds={execution:'Nhật ký thi công',material:'Vật liệu',test:'Thí nghiệm',request:'Yêu cầu nghiệm thu',acceptance:'Nghiệm thu',asbuilt:'Hoàn công',variation:'Phát sinh',eligibility:'Xác nhận đủ điều kiện thanh toán',payment:'Thanh toán'};
 const labels={concealed:'Bị che khuất',review_ref:'Hồ sơ kiểm tra',required:'Cần có',source_ref:'Tham chiếu trước',source_period:'Kỳ nguồn',source_index:'Dòng nguồn',source_sheet:'Trang tính nguồn',source_row:'Dòng nguồn',gross:'Trước điều chỉnh',adjustments:'Điều chỉnh',net:'Sau điều chỉnh',balance:'Số dư',refs:'Chứng từ',attachment:'Tệp chứng từ',conclusion:'Kết luận',source:'Nguồn',request_ref:'Phiếu yêu cầu',requested_quantity:'KL yêu cầu',request_period:'Kỳ yêu cầu',category:'Nhóm',predecessor:'Công việc trước',reason:'Lý do',actor:'Người nhập',recorded:'Thời điểm',confirmed:'Đã đối chiếu',documents:'Hồ sơ',planned_start:'Bắt đầu',planned_end:'Kết thúc',planned_quantity:'KL dự kiến',document_id:'Mã hồ sơ',title:'Tên hồ sơ',contract_ref:'Mã băm hợp đồng',versions:'Phiên bản',records:'Chi tiết',drafts:'Dự thảo',reviewer:'Người duyệt',accepted_quantity:'KL nghiệm thu',inspection_date:'Ngày nghiệm thu',ceiling:'Giới hạn',allocated:'Đã phân bổ',final_amount:'Giá trị quyết toán',periods:'Các đợt', ...kinds,code:'Mã',boq_code:'Mã BOQ',work:'Công việc',description:'Công việc',unit:'Đơn vị',price:'Đơn giá',quantity:'Khối lượng',unit_price:'Đơn giá',kind:'Loại',zone:'Vị trí',period:'Ngày / đợt',ref:'Chứng từ',notes:'Chi tiết',line:'Dòng',topic:'Chủ đề',quote:'Trích dẫn',planned_date:'Ngày dự kiến',planned_work:'Kế hoạch',actual_work:'Thực hiện',actual_quantity:'KL thực tế',personnel:'Nhân lực',equipment:'Thiết bị',weather:'Thời tiết',evidence_ref:'Bằng chứng',status:'Trạng thái',missing:'Còn thiếu',contract:'Hợp đồng',executed:'Thực hiện',accepted:'Nghiệm thu',eligible:'Đủ điều kiện',paid:'Đã phân bổ',remaining:'Còn lại',amount:'Giá trị'};
-const tabs=['Tổng quan','Dự toán','Tiến độ','Ghi nhận','Chất lượng','Quyết toán'];
+const tabs=['Tổng quan','Dự toán','Tiến độ','Ghi nhận','Chất lượng','Quyết toán','Phiên bản'];
 let data,tab=0;
 const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(msg){$('#notice').textContent=msg;window.scrollTo(0,0)}
@@ -276,6 +276,19 @@ $('#view').onsubmit=e=>{
  const body={start:e.target.elements.start.value,sequence:entries.map(r=>r.code),durations:Object.fromEntries(entries.map(r=>[r.code,r.days]))};
  run(async()=>{openProject(await api('/'+encodeURIComponent(data.id)+'/plan',body),2);notice('Đã cập nhật kế hoạch.')});
 };
+async function showRevisions(pid){
+ const actions={create:'Nhập dự toán',demo_project:'Tạo DEMO',record:'Ghi nhận',
+  profile:'Thông tin dự án',checklist:'Danh mục hồ sơ',customize:'Biểu mẫu',
+  reschedule:'Tiến độ',ai:'Đề xuất AI',adjust:'Điều chỉnh'};
+ try{
+  const revisions=await api('/'+pid+'/revisions');
+  if(data.id!==pid||tab!==6)return;
+  const rows=revisions.map(r=>'<tr><td>'+esc(r.revision)+'</td><td>'+esc(r.recorded)+'</td><td>'+
+   esc(r.actor)+'</td><td>'+esc(actions[r.operation]||'Bản lưu trước nâng cấp')+'</td><td><a download href="/api/'+
+   pid+'/zip?revision='+r.revision+'">Tải ZIP phiên bản '+r.revision+'</a></td></tr>');
+  $('#view').innerHTML=card('Lịch sử dự án','<p>Bộ hồ sơ được tạo lại từ dữ liệu từng phiên bản bằng mẫu xuất hiện tại. Tệp gốc giữ nguyên.</p><div class="scroll"><table><thead><tr><th>Phiên bản</th><th>Thời gian UTC</th><th>Người nhập</th><th>Thao tác</th><th>Hồ sơ</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>');
+ }catch(error){if(data.id===pid&&tab===6)$('#view').textContent=error.message}
+}
 function render(i){
  tab=i;
  const {events,rows,schedule,diary,quality,finance,contract,clauses}=data;
@@ -289,6 +302,7 @@ function render(i){
  if(i===2)html=gantt(schedule)+plan(schedule)+table('Nhật ký thực tế',filter('execution'))+table('Mẫu nhật ký theo kế hoạch',diary);
  if(i===4)html=card('Mẫu dự thảo','<form id="templates"><div class="grid"><label>Tiêu đề phiếu<input required maxlength="140" name="request" value="'+esc(data.register[0].documents[0])+'"></label><label>Tiêu đề biên bản<input required maxlength="140" name="minutes" value="'+esc(data.register[0].documents[1])+'"></label></div><button type="submit">Lưu tiêu đề</button> <a target="_blank" rel="noopener" href="/api/'+data.id+'/preview">Xem trước PDF đã lưu ↗</a></form>')+table('Danh mục hồ sơ',data.documents)+qualityTables(quality)+table('Phiên bản hoàn công',filter('asbuilt'))+table('Vật liệu, thí nghiệm và nghiệm thu',filter('material','test','request','acceptance'));
  if(i===5)html=settlementPanel(data)+table('Tổng hợp quyết toán dự thảo',finance)+table('Phát sinh và thanh toán theo đợt',filter('variation','eligibility','payment'));
+ if(i===6){html='<p>Đang tải lịch sử…</p>';showRevisions(data.id)}
  if(i===0&&session.can_edit)html+=profilePanel();
  if(i===4)html+=checklistPanel();
  $('#view').innerHTML=html;

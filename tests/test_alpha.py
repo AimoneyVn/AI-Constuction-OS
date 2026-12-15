@@ -5,6 +5,8 @@ import secrets
 import tempfile
 import unittest
 from pathlib import Path
+from io import BytesIO
+from zipfile import ZipFile
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -74,6 +76,18 @@ class Alpha(unittest.TestCase):
         self.client.post("/api/1", json=reduction).raise_for_status()
         self.assertEqual(self.client.post("/api/1", json=reduction | {"ref":"DC2"}).status_code, 400)
         self.assertEqual(len(self.client.get("/api/1/history").json()), 7)
+
+    def test_historical_download(self):
+        original = self.client.post("/api", json=self.data).json()
+        self.client.post("/api", json=self.data).raise_for_status()
+        self.client.post("/api/1/profile", json={"name":"Đổi tên"}).raise_for_status()
+        latest, first = self.client.get("/api/1/revisions").json()
+        self.assertEqual(latest["operation"], "profile")
+        query = "/zip?revision=" + str(first["revision"])
+        self.assertEqual(self.client.get("/api/2" + query).status_code, 404)
+        with ZipFile(BytesIO(self.client.get("/api/1" + query).content)) as archive:
+            self.assertEqual(json.loads(archive.read("project.json")), original)
+        self.assertEqual(self.client.get("/api/1").json()["name"], "Đổi tên")
 
     def test_access_and_errors(self):
         self.client.post("/api", json=self.data).raise_for_status()

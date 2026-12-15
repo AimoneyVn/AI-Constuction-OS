@@ -168,3 +168,22 @@ def update(pid, transform, raw=None):
         current = _latest(db, pid)
         _save_file(db, pid, raw)
         return _append(db, current["id"], transform(current))
+
+
+def revisions(pid):
+    """Compact audit index. A revision belongs to exactly one project."""
+    with _connection() as db:
+        rows = db.execute("""SELECT sequence, json_extract(body,'$.recorded'),
+                            json_extract(body,'$.actor'), json_extract(body,'$.operation')
+                            FROM project_snapshots WHERE project=? ORDER BY sequence DESC""", (pid,))
+        return [dict(revision=seq, recorded=stamp, actor=actor, operation=op)
+                for seq, stamp, actor, op in rows]
+
+
+def revision(pid, sequence):
+    with _connection() as db:
+        row = db.execute("SELECT body FROM project_snapshots WHERE project=? AND sequence=?",
+                         (pid, sequence)).fetchone()
+    if not row:
+        raise KeyError(sequence)
+    return json.loads(row[0])

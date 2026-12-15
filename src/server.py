@@ -121,7 +121,19 @@ async def database_error(request, exc):
 
 @app.exception_handler(ValueError)
 async def invalid(request, exc):
-    return error(str(exc))
+    message = str(exc)
+    if message.startswith(("Invalid ", "Missing ", "Duplicate ", "Empty ")):
+        issue, _, row = message.partition(" at row ")
+        issue = issue.replace("Invalid or duplicate BOQ row ", "Thiếu mô tả hoặc trùng mã BOQ tại dòng ")
+        for en, vi in (("Invalid BOQ headers", "Thiếu tiêu đề"), ("Duplicate BOQ header", "Trùng tiêu đề"),
+                       ("Empty BOQ", "Dự toán trống"), ("Invalid ", "Sai "), ("Missing ", "Thiếu "),
+                       ("quantity or price", "khối lượng hoặc đơn giá"), ("unit_price", "đơn giá"),
+                       ("quantity", "khối lượng"), ("description or unit", "mô tả hoặc đơn vị"),
+                       ("description", "mô tả"), ("unit", "đơn vị"), ("code", "mã"), ("number", "số"),
+                       ("cell", "ô dữ liệu")):
+            issue = issue.replace(en, vi)
+        message = issue + (" tại dòng " + row if row else "")
+    return error(message)
 
 
 @app.exception_handler(KeyError)
@@ -372,6 +384,11 @@ def original(pid: int, digest: str):
         "X-Content-Type-Options": "nosniff"})
 
 
+@app.get("/api/{pid}/revisions")
+def revision_index(pid: int):
+    return store.revisions(pid)
+
+
 @app.get("/api/{pid}/history")
 def revisions(pid: int):
     return store.history(pid)
@@ -436,8 +453,10 @@ def preview(pid: int):
 
 
 @app.get("/api/{pid}/zip")
-def download(pid: int):
-    p = project(pid)
+def download(pid: int, revision: int | None = None):
+    p = project(pid) if revision is None else store.revision(pid, revision)
+    if "settlement" not in p:
+        p["settlement"] = settlement(p["finance"], p.setdefault("adjustments", []))
     data = BytesIO()
     with TemporaryDirectory() as folder, ZipFile(data, "w", ZIP_DEFLATED) as archive:
         for ext, export in (("docx", export_docx), ("xlsx", export_xlsx), ("pdf", export_pdf)):
