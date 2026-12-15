@@ -19,7 +19,8 @@ RUN --mount=type=secret,id=pip_ca,target=/run/secrets/pip_ca \
     && python -m pip install --no-cache-dir -r requirements-phase1.txt
 COPY src/ ./src/
 COPY frontend/ ./frontend/
-RUN chmod -R a+rX /app/src /app/frontend
+COPY database/ ./database/
+RUN chmod -R a+rX /app/src /app/frontend /app/database
 
 USER 10001:10001
 EXPOSE 8765

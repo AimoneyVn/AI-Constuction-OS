@@ -9,3 +9,6 @@
 **/*.db*
 **/*.sqlite*
 **/.env*
+
+!database/
+!database/*.sql
