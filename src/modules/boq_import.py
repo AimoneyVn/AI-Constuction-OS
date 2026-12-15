@@ -1,5 +1,17 @@
 """Validate imported BOQ rows; draft only, no approval."""
 from decimal import Decimal, InvalidOperation
+from unicodedata import category, normalize
+import re
+
+
+def _identifier(value, number):
+    if type(value) not in (str, int, Decimal):
+        raise ValueError(f"Invalid code at row {number}")
+    code = normalize("NFC", str(value).strip())
+    if not code or any(category(c).startswith("C") for c in code):
+        raise ValueError(f"Invalid code at row {number}")
+    return code
+
 
 def validate_rows(rows):
     return _validate(enumerate(rows, 2))
@@ -10,11 +22,23 @@ def _validate(numbered_rows, source_sheet=None):
     result = []
     seen = set()
     for number, row in numbered_rows:
-        code = str(row.get("code") or "").strip()
-        description = str(row.get("description") or "").strip()
-        unit = str(row.get("unit") or "").strip()
-        if not code or not description or not unit or code.casefold() in seen:
+        code = _identifier(row.get("code"), number)
+        key = normalize("NFKC", code).casefold()
+        if not isinstance(row.get("description"), str) or not isinstance(row.get("unit"), str):
+            raise ValueError(f"Invalid description or unit at row {number}")
+        description = row["description"].strip()
+        unit = normalize("NFC", row["unit"].strip())
+        if (not any(c.isalpha() or c in "%‰" for c in unit)
+                or any(category(c).startswith("C") for c in unit)
+                or unit.startswith("=")):
+            raise ValueError(f"Invalid unit at row {number}")
+        if not description or key in seen:
             raise ValueError(f"Invalid or duplicate BOQ row {number}")
+        for field in ("quantity", "unit_price"):
+            value = row.get(field)
+            if type(value) not in (int, float, Decimal, str) or not re.fullmatch(
+                    r"[+-]?(?:[0-9]+[.]?[0-9]*|[.][0-9]+)(?:[eE][+-]?[0-9]+)?", str(value).strip()):
+                raise ValueError(f"Invalid {field} at row {number}")
         try:
             quantity = Decimal(str(row.get("quantity")))
             price = Decimal(str(row.get("unit_price")))
@@ -22,7 +46,7 @@ def _validate(numbered_rows, source_sheet=None):
             raise ValueError(f"Invalid number at row {number}") from exc
         if not quantity.is_finite() or not price.is_finite() or quantity <= 0 or price < 0:
             raise ValueError(f"Invalid quantity or price at row {number}")
-        seen.add(code.casefold())
+        seen.add(key)
         result.append(dict(code=code, description=description, unit=unit,
                            quantity=quantity, unit_price=price))
         if source_sheet is not None:
@@ -42,7 +66,6 @@ _HEADERS = {
 
 
 def _columns(header):
-    from unicodedata import normalize
 
     columns = {}
     for index, value in enumerate(header):
@@ -58,18 +81,53 @@ def _columns(header):
     return columns
 
 
-def _records(rows, columns, start):
-    for number, cells in enumerate(rows, start):
-        if all(cell.value is None for cell in cells):
+def _sparse_rows(selected, source, header_row):
+    # Pinned openpyxl 3.1.5: iterate physical rows without expanding gaps or
+    # trusting worksheet dimensions. Keep the XML literal for numeric cells.
+    from openpyxl.worksheet._reader import WorkSheetParser, VALUE_TAG
+
+    class ExactParser(WorkSheetParser):
+        def parse_cell(self, element):
+            cell = super().parse_cell(element)
+            if cell["data_type"] == "n" and cell["value"] is not None:
+                cell["value"] = Decimal(element.findtext(VALUE_TAG))
+            return cell
+
+    book = selected.parent
+    parser = ExactParser(source, selected._shared_strings, epoch=book.epoch,
+                         date_formats=book._date_formats,
+                         timedelta_formats=book._timedelta_formats)
+    previous = total = 0
+    for number, cells in parser.parse():
+        total += len(cells)
+        if total > 250000:
+            raise ValueError("Trang BOQ vượt giới hạn 250.000 ô")
+        if not previous < number <= 1048576:
+            raise ValueError("Thứ tự dòng Excel không hợp lệ")
+        previous = number
+        if number < header_row:
+            continue
+        indexed = {}
+        for cell in cells:
+            index = cell["column"] - 1
+            if cell["row"] != number or not 0 <= index < 16384 or index in indexed:
+                raise ValueError(f"Invalid cell at row {number}")
+            indexed[index] = cell
+        yield number, indexed
+
+
+def _records(rows, columns):
+    for number, cells in rows:
+        if all(cell["value"] is None for cell in cells.values()):
             continue
         record = {}
         for field, index in columns.items():
-            if index >= len(cells):
+            if index not in cells:
                 raise ValueError(f"Missing {field} at row {number}")
             cell = cells[index]
-            if cell.data_type in ("e", "f", "b") or str(cell.value).lstrip().startswith("="):
+            if cell["data_type"] not in ("n", "s") or str(cell["value"]).lstrip().startswith("="):
                 raise ValueError(f"Invalid {field} at row {number}")
-            record[field] = cell.value
+            record[field] = cell["value"]
         yield number, record
 
 
@@ -94,13 +152,18 @@ def read_xlsx(path, *, sheet=None, header_row=1, mapping=None, with_source=False
         selected = book.active if sheet is None else book[sheet]
         if selected not in book.worksheets:
             raise ValueError("Trang tính BOQ không hợp lệ")
-        rows = selected.iter_rows(min_row=header_row)
-        header = next(rows, ())
-        if not any(cell.value is not None for cell in header):
-            raise ValueError("Không tìm thấy dòng tiêu đề BOQ")
-        columns = (_columns(cell.value for cell in header) if mapping is None
-                   else _manual_columns(mapping, len(header)))
-        return _validate(_records(rows, columns, header_row + 1),
-                         selected.title if with_source else None)
+        with selected._get_source() as source:
+            rows = _sparse_rows(selected, source, header_row)
+            number, header = next(rows, (None, {}))
+            if number != header_row or not any(c["value"] is not None for c in header.values()):
+                raise ValueError("Không tìm thấy dòng tiêu đề BOQ")
+            width = max(header) + 1
+            if mapping is None:
+                columns = _columns(header.get(i, {}).get("value") for i in range(width))
+            else:
+                columns = _manual_columns(mapping, width)
+            return _validate(_records(rows, columns), selected.title if with_source else None)
+    except (InvalidOperation, IndexError, OverflowError) as exc:
+        raise ValueError("Dữ liệu ô Excel không hợp lệ") from exc
     finally:
         book.close()
