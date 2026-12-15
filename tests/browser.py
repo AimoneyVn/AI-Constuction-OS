@@ -23,21 +23,22 @@ from pypdf import PdfReader
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-URL = "http://127.0.0.1:8765"
+PORT = int(os.getenv("OS_BROWSER_TEST_PORT", "8765"))
+URL = f"http://127.0.0.1:{PORT}"
 
 
 @contextmanager
 def server(folder, *, fresh=True, password=None):
     with socket.socket() as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        probe.bind(("127.0.0.1", 8765))
+        probe.bind(("127.0.0.1", PORT))
     env = dict(os.environ, OS_USERS="{}", OS_HOST="127.0.0.1", OS_DB=str(folder / "browser.db"))
     probe_request = Request(URL + "/api")
     if password:
         env["OS_USERS"] = json.dumps({"reader": ["viewer", password, [1]]})
         auth = base64.b64encode(f"reader:{password}".encode()).decode()
         probe_request.add_header("Authorization", "Basic " + auth)
-    process = subprocess.Popen([sys.executable, "-m", "src.server"], cwd=ROOT, env=env)
+    process = subprocess.Popen([sys.executable, "-m", "uvicorn", "src.server:app", "--port", str(PORT)], cwd=ROOT, env=env)
     try:
         for _ in range(100):
             if process.poll() is not None:
@@ -177,7 +178,7 @@ def exercise(page, folder):
     summary = page.locator("#view section").filter(
         has=page.get_by_role("heading", name="Tổng hợp quyết toán dự thảo", exact=True)
     ).locator("tbody tr").filter(has_text="BT01")
-    for token in ("600000", "K1", "K2"):
+    for token in ("600.000", "K1", "K2"):
         expect(summary).to_contain_text(token)
     adjustment = page.locator("#adjustments")
     adjustment.locator("[name=category]").select_option("retention")
@@ -187,7 +188,7 @@ def exercise(page, folder):
     with page.expect_response(endpoint + "/adjustments") as changed:
         adjustment.locator("button").click()
     assert Decimal(changed.value.json()["settlement"]["balance"]) == Decimal("99499.75")
-    expect(page.locator("#view")).to_contain_text("99499.75")
+    expect(page.locator("#view")).to_contain_text("99.499,75")
     page.get_by_role("button", name="Chất lượng", exact=True).click()
     for ref in ("HC-01", "YC-01", "TN-01", "VL-01", "NT-01"):
         expect(page.locator("#view")).to_contain_text(ref)
@@ -244,7 +245,7 @@ def verify_restart(page, folder, snapshot, original):
     digest = snapshot["events"][1]["attachment"]["sha256"]
     assert page.request.get(endpoint + "/files/" + digest).body() == original
     page.get_by_role("button", name="Quyết toán", exact=True).click()
-    expect(page.locator("#view")).to_contain_text("99499.75")
+    expect(page.locator("#view")).to_contain_text("99.499,75")
     title = snapshot["name"]
     page.set_viewport_size({"width": 390, "height": 844})
     page.reload()
@@ -293,12 +294,67 @@ def verify_reader(page, snapshot):
     assert page.request.post(URL + "/api/demo", data={}).status == 403
 
 
+def exercise_legacy(page):
+    import hashlib
+    import xlwt
+
+    page.goto(URL)
+    form = page.locator("#create")
+    form.locator("[name=name]").fill("DEMO XLS")
+    form.locator("[name=contract]").fill("Nghiệm thu theo khu vực.")
+    form.locator("[name=start]").fill("2026-12-14")
+    form.locator("[name=days]").fill("2")
+    form.locator("#columns summary").click()
+    form.locator("[name=sheet]").fill("Dự toán")
+    form.locator("[name=header_row]").fill("2")
+    for valid in (False, True):
+        book = xlwt.Workbook()
+        book.add_sheet("Bìa")
+        sheet = book.add_sheet("Dự toán")
+        for column, label in enumerate(["Mã", "Tên công việc", "ĐVT", "KL", "Đơn giá (VND)"]):
+            sheet.write(1, column, label)
+        for column, value in enumerate(["001", "Xây tường", "m²", 1.25, 100 if valid else xlwt.Formula("2+3")]):
+            sheet.write(2, column, value)
+        stream = BytesIO()
+        book.save(stream)
+        raw = stream.getvalue()
+        form.locator("[name=file]").set_input_files(
+            {"name": "DEMO.xls", "mimeType": "application/vnd.ms-excel", "buffer": raw})
+        with page.expect_response(lambda r: r.url == URL + "/api" and r.request.method == "POST") as sent:
+            form.locator("button").last.click()
+        if not valid:
+            assert sent.value.status == 400
+            assert page.request.get(URL + "/api").json() == []
+    assert sent.value.ok, sent.value.text()
+    project = sent.value.json()
+    row, = project["rows"]
+    assert (row["source_sheet"], row["source_row"], row["code"], row["quantity"]) == ("Dự toán", 3, "001", "1.25")
+    digest = hashlib.sha256(raw).hexdigest()
+    assert project["boq_sha256"] == digest
+    page.get_by_role("button", name="Dự toán", exact=True).click()
+    with page.expect_download() as source:
+        page.get_by_role("link", name="boq.xls", exact=True).click()
+    assert source.value.path().read_bytes() == raw
+    with page.expect_download() as download:
+        page.locator("#export").click()
+    with ZipFile(download.value.path()) as archive:
+        assert archive.read(f"sources/{digest}.xls") == raw
+        assert json.loads(archive.read("project.json")) == project
+        assert archive.testzip() is None
+
+
 if __name__ == "__main__":
     with TemporaryDirectory() as tmp, sync_playwright() as playwright:
         chromium = os.getenv("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or shutil.which("chromium")
         browser = playwright.chromium.launch(executable_path=chromium)
         try:
             folder = Path(tmp)
+            legacy = folder / "legacy"
+            legacy.mkdir()
+            with server(legacy):
+                legacy_page = browser.new_page()
+                exercise_legacy(legacy_page)
+                legacy_page.close()
             with server(folder):
                 page = browser.new_page()
                 snapshot, original = exercise(page, folder)

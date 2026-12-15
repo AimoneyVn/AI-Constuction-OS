@@ -24,7 +24,7 @@ from src.modules.ai_review import analyze_project
 from src.modules.evidence import decode
 from src.modules.trace import link
 from src.modules.settlement import settlement
-from src.modules.boq_import import read_xlsx
+from src.modules.boq_import import read_xls, read_xlsx
 from src.modules.contract import analyze
 from src.modules.dossier_docx import export_docx
 from src.modules.dossier_pdf import export_pdf
@@ -267,21 +267,24 @@ def prepare(data, request):
     try:
         raw = base64.b64decode(data.file, validate=True)
     except ValueError as exc:
-        raise ValueError("Dữ liệu XLSX không hợp lệ") from exc
+        raise ValueError("Dữ liệu Excel không hợp lệ") from exc
+    legacy = raw.startswith(bytes.fromhex("D0CF11E0A1B11AE1"))
     try:
-        with ZipFile(BytesIO(raw)) as archive:
-            if len(archive.namelist()) != len(set(archive.namelist())):
-                raise ValueError("Tệp Excel có thành phần trùng tên")
-            if any(name.lower().endswith("vbaproject.bin") for name in archive.namelist()):
-                raise ValueError("Không nhận tệp Excel có macro")
-            if sum(f.file_size for f in archive.infolist()) > 16_000_000:
-                raise ValueError("Excel quá lớn")
-        rows = read_xlsx(BytesIO(raw), sheet=data.sheet, header_row=data.header_row,
+        if not legacy:
+            with ZipFile(BytesIO(raw)) as archive:
+                if len(archive.namelist()) != len(set(archive.namelist())):
+                    raise ValueError("Tệp Excel có thành phần trùng tên")
+                if any(name.lower().endswith("vbaproject.bin") for name in archive.namelist()):
+                    raise ValueError("Không nhận tệp Excel có macro")
+                if sum(f.file_size for f in archive.infolist()) > 16_000_000:
+                    raise ValueError("Excel quá lớn")
+        reader = read_xls if legacy else read_xlsx
+        rows = reader(BytesIO(raw), sheet=data.sheet, header_row=data.header_row,
                          mapping=data.mapping, with_source=True)
     except ValueError:
         raise
     except Exception as exc:
-        raise ValueError("Không đọc được XLSX") from exc
+        raise ValueError("Không đọc được Excel") from exc
     if len(rows) > 500:
         raise ValueError("Giới hạn 500 mã BOQ")
     for row in rows:
@@ -299,7 +302,7 @@ def prepare(data, request):
     p["adjustments"] = []
     p["settlement"] = settlement(p["finance"], [])
     p["import_options"] = data.model_dump(include={"sheet", "header_row", "mapping"})
-    p["boq_source"] = {"name": "boq.xlsx", "sha256": p["boq_sha256"], "size": len(raw)}
+    p["boq_source"] = {"name": "boq.xls" if legacy else "boq.xlsx", "sha256": p["boq_sha256"], "size": len(raw)}
     return plan_project(p, Plan(start=data.start, sequence=sequence,
                                 durations=dict.fromkeys(sequence, data.days))), raw
 

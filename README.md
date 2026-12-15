@@ -15,6 +15,7 @@ Nếu dùng Python 3.12 trên Ubuntu, cài fonts-dejavu-core, tạo môi trườ
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements-phase1.txt
+python -m pip install xlwt==1.3.0
 python -m unittest discover -s tests -v
 python -m pip install playwright
 python -m playwright install --with-deps chromium
@@ -57,3 +58,6 @@ docker compose -f compose.yaml -f compose.ai.yaml exec ollama ollama pull qwen2.
 ## Đối chiếu từng dòng chứng từ
 
 Khi nhập nghiệm thu, xác nhận đủ điều kiện hoặc thanh toán, chọn mã và nhập vị trí trước. Danh sách đối chiếu hiển thị những dòng trước đó cùng mã và vị trí, lần lượt là phiếu yêu cầu, nghiệm thu hoặc xác nhận đủ điều kiện. Chọn đúng dòng để giới hạn tổng các lần phân bổ theo khối lượng nguồn. Nếu để trống, ứng dụng chỉ kiểm tra lũy kế theo mã và vị trí. Phiếu không có khối lượng chỉ cung cấp tham chiếu. Mã chứng từ của lần ghi nhận mới vẫn bắt buộc.
+
+### Nhập Excel 97–2003
+API POST /api nhận cùng trường file base64 cho XLS (BIFF8) và XLSX. Ứng dụng nhận dạng theo nội dung, đọc trang đầu của XLS hoặc trang đang chọn của XLSX nếu không chỉ định tên. Đặt mã có số 0 ở đầu và số cần độ chính xác cao ở định dạng văn bản trước khi nhập. XLS dùng số dấu phẩy động và không thể phục hồi chữ số đã mất trong Excel. Chỉ dùng tệp DEMO không macro. Thư viện xlwt chỉ phục vụ tạo dữ liệu kiểm thử. Dùng node tests/format_vnd.cjs để kiểm tra định dạng tiền.

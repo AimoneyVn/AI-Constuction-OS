@@ -220,6 +220,7 @@ def _xls_rows(book, selected, header_row):
 def read_xls(path, *, sheet=None, header_row=1, mapping=None, with_source=False):
     """Read an Excel 97–2003 workbook, using the first sheet unless named."""
     import xlrd
+    from xlrd.compdoc import CompDoc
     from io import StringIO
     from pathlib import Path
 
@@ -229,6 +230,9 @@ def read_xls(path, *, sheet=None, header_row=1, mapping=None, with_source=False)
     if not raw.startswith(bytes.fromhex("D0CF11E0A1B11AE1")):
         raise ValueError("Tệp XLS không hợp lệ")
     try:
+        entries = CompDoc(raw, logfile=StringIO()).dirlist
+        if any(entry.name.casefold() in {"_vba_project_cur", "_vba_project", "vba"} for entry in entries):
+            raise ValueError("Không nhận tệp Excel có macro")
         with xlrd.open_workbook(file_contents=raw, on_demand=True, ragged_rows=True,
                                 logfile=StringIO()) as book:
             if book.biff_version != 80:

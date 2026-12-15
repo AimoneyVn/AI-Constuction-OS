@@ -7,7 +7,7 @@ Nguồn đối chiếu là MASTER_SPEC.md v0.1, ROADMAP.md (thứ tự sửa ng�
 | P0.1 | Sổ V0.2 bất biến, chặn liên kết chéo | database/schema_v02.sql | DONE | test_data_v02.py, test_v02_integrity.py | — |
 | P0.2 | Giảm trần không xóa số thực hiện | src/modules/final_account.py | DONE | test_quantity_reductions.py, test_alpha.py | — |
 | P0.3 | Sao chép sổ V0.2 sang lược đồ mới, đối chiếu trước khi công bố | src/migrate_v02.py | DONE | test_migrate_v02.py, thử với schema từ 5d13732 | — |
-| P1.1 | Nhập bảng, chọn trang, cột, truy vết dòng | src/modules/boq_import.py | DONE | test_mapping.py | — |
+| P1.1 | Nhập XLS BIFF8 và XLSX, chọn trang, cột, truy vết dòng | src/modules/boq_import.py | DONE | test_mapping.py, test_boq_xls.py, browser.py | — |
 | P1.2 | Chặn trùng, sai đơn vị, bảo toàn số Excel | src/modules/boq_import.py | DONE | test_boq_integrity.py, test_inputs.py | — |
 | P1.3 | Nhập lại an toàn, giao dịch nguyên tử | src/store.py | DONE | test_migrations.py, test_alpha.py | — |
 | P2.1 | Nâng cấp SQLite giữ lịch sử và file | src/store.py | DONE | test_migrations.py, test_backup.py | — |
