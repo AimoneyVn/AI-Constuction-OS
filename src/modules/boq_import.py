@@ -5,7 +5,7 @@ def validate_rows(rows):
     return _validate(enumerate(rows, 2))
 
 
-def _validate(numbered_rows):
+def _validate(numbered_rows, source_sheet=None):
     """Return normalized rows or reject the entire batch."""
     result = []
     seen = set()
@@ -25,6 +25,8 @@ def _validate(numbered_rows):
         seen.add(code.casefold())
         result.append(dict(code=code, description=description, unit=unit,
                            quantity=quantity, unit_price=price))
+        if source_sheet is not None:
+            result[-1].update(source_sheet=source_sheet, source_row=number)
     if not result:
         raise ValueError("Empty BOQ")
     return result
@@ -56,12 +58,14 @@ def _columns(header):
     return columns
 
 
-def _records(rows, columns):
-    for number, cells in enumerate(rows, 2):
+def _records(rows, columns, start):
+    for number, cells in enumerate(rows, start):
         if all(cell.value is None for cell in cells):
             continue
         record = {}
         for field, index in columns.items():
+            if index >= len(cells):
+                raise ValueError(f"Missing {field} at row {number}")
             cell = cells[index]
             if cell.data_type in ("e", "f", "b") or str(cell.value).lstrip().startswith("="):
                 raise ValueError(f"Invalid {field} at row {number}")
@@ -69,13 +73,34 @@ def _records(rows, columns):
         yield number, record
 
 
-def read_xlsx(path):
-    """Read active sheet with unique Vietnamese or English first-row headers."""
+def _manual_columns(mapping, width):
+    if (not isinstance(mapping, dict) or mapping.keys() != _HEADERS.keys()
+            or any(type(i) is not int or not 1 <= i <= width for i in mapping.values())
+            or len(set(mapping.values())) != len(mapping)):
+        raise ValueError("Cần ánh xạ đủ năm cột BOQ khác nhau trong phạm vi bảng")
+    return {field: index - 1 for field, index in mapping.items()}
+
+
+def read_xlsx(path, *, sheet=None, header_row=1, mapping=None, with_source=False):
+    """Select a sheet by name. Row and manual column numbers are one-based."""
     from openpyxl import load_workbook
+
+    if type(header_row) is not int or not 1 <= header_row <= 1048576:
+        raise ValueError("Số dòng tiêu đề không hợp lệ")
     book = load_workbook(path, read_only=True, data_only=False)
     try:
-        rows = book.active.iter_rows()
-        columns = _columns(cell.value for cell in next(rows, ()))
-        return _validate(_records(rows, columns))
+        if sheet is not None and (not isinstance(sheet, str) or sheet not in book.sheetnames):
+            raise ValueError("Không tìm thấy trang tính BOQ")
+        selected = book.active if sheet is None else book[sheet]
+        if selected not in book.worksheets:
+            raise ValueError("Trang tính BOQ không hợp lệ")
+        rows = selected.iter_rows(min_row=header_row)
+        header = next(rows, ())
+        if not any(cell.value is not None for cell in header):
+            raise ValueError("Không tìm thấy dòng tiêu đề BOQ")
+        columns = (_columns(cell.value for cell in header) if mapping is None
+                   else _manual_columns(mapping, len(header)))
+        return _validate(_records(rows, columns, header_row + 1),
+                         selected.title if with_source else None)
     finally:
         book.close()
