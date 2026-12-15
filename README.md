@@ -1,4 +1,6 @@
 # AI Construction OS VN
+**Windows ngoại tuyến** · Tải gói ConstructionOS-Offline từ [Windows Offline](https://github.com/AimoneyVn/AI-Constuction-OS/actions/workflows/offline.yml), giải nén cả ZIP bên trong, mở OS/ConstructionOS.exe. [Hướng dẫn](scripts/offline/HUONG-DAN.txt). Gói mã nguồn và CHAY.bat vẫn cần mạng khi cài lần đầu.
+
 Ứng viên Alpha chạy cục bộ với dữ liệu giả lập. [Hướng dẫn Windows](docs/WINDOWS.md) · [Giới hạn và hướng dẫn kiểm tra](docs/RELEASE_NOTES_ALPHA.md) · [Ma trận bằng chứng](docs/PHASE1_MATRIX.md).
 
 **Dùng thử nhanh trên Windows** với Python 3.12. Giải nén toàn bộ ZIP, nhấp đúp **CHAY.bat**, chờ cài thư viện lần đầu và giữ cửa sổ mở. Nếu cần chạy thủ công, mở Command Prompt trong thư mục đã giải nén, chạy `setup.bat native` rồi `start.bat native`. Mở http://127.0.0.1:8765 và chọn **Tạo dự án mẫu**. Dùng cửa sổ thứ hai để chạy `stop.bat native`. Hệ thống lưu tại private_data/site.db. Chỉ dùng trên máy riêng.

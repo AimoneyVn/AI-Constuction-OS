@@ -30,3 +30,7 @@ Nhánh feature/phase1, [PR nháp số 1](https://github.com/AimoneyVn/AI-Constuc
 - Nền Linux 121 test. Tích hợp đọc XLS BIFF8, truy xuất nguồn Excel, định dạng VND trên web, cuộn bảng, giữ nhóm nội dung PDF và nhập hợp đồng DOCX. 128 test đạt. Playwright Chromium đạt cả hai đường nhập XLS và XLSX, đối chiếu DOCX, ZIP, khởi động lại và quyền xem. Ruff, mypy và node tests/format_vnd.cjs đạt. Chạy theo README, có thể đặt OS_BROWSER_TEST_PORT khi cổng 8765 bận.
 - Bản mẫu Word được tạo từ cùng văn bản trong src.demo. Thử nhập cặp DEMO.xlsx và DEMO.docx riêng. Nút tạo DEMO vẫn dùng bộ dữ liệu lịch sử giả lập cũ.
 - Chưa định danh được bộ 10 tài liệu tham chiếu trong workspace hoặc tìm kiếm Drive. Không đưa tài liệu thật vào Git. Tiếp theo đối chiếu trường và mẫu biểu với bộ tài liệu trong môi trường riêng, kiểm tra dàn trang Word, kiểm tra trên máy Windows và xin nghiệm thu. Chưa phát hành hay chuyển Giai đoạn 2.
+
+## Windows ngoại tuyến
+
+Workflow Windows Offline dựng gói độc lập từ Python 3.12.10 nhúng x64 và các wheel trong scripts/offline/windows.txt. Chỉ máy đóng gói cần mạng. Chạy python scripts/offline/build.py dist sau khi cài pip 26.2.2 và requirements-phase1.txt. Xem scripts/offline/HUONG-DAN.txt. Kiểm tra kết quả job package của đúng SHA trước khi dùng. Bài thử tests/offline_windows.py chạy EXE hai lần, giới hạn PATH, chặn yêu cầu ngoài máy từ trang web và kiểm tra tệp gốc. Chưa gồm mô hình AI, chữ ký mã hay nghiệm thu thực địa.
