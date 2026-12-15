@@ -19,6 +19,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from src import store
 from src.modules.ai_review import analyze_project
 from src.modules.evidence import decode
+from src.modules.trace import link
 from src.modules.settlement import settlement
 from src.modules.boq_import import read_xlsx
 from src.modules.contract import analyze
@@ -133,6 +134,7 @@ class Adjustment(Input):
 
 
 class Event(Input):
+    source_index: int | None = None
     attachment: Attachment | None = None
     kind: str
     code: str
@@ -294,7 +296,9 @@ def record(pid: int, event: Event, request: Request):
             date.fromisoformat(event.period)
         audit = stamp(request)
         p["events"].append(item | audit)
-        p.update(audit, quality=review(p["events"]), finance=summarize(p["rows"], p["events"]))
+        finance = summarize(p["rows"], p["events"])
+        link(p["events"][:-1], p["events"][-1])
+        p.update(audit, quality=review(p["events"]), finance=finance)
         p["settlement"] = settlement(p["finance"], p.setdefault("adjustments", []))
         return apply_forms(p)
     return store.update(pid, append, raw)

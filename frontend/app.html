@@ -102,6 +102,7 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 <label>Khối lượng<input name="quantity" inputmode="decimal" placeholder="Ví dụ: 12.5"></label>
 <label>Mã chứng từ nguồn<input name="ref" required></label>
 </div>
+<label hidden>Đối chiếu dòng chứng từ trước đó<select name="source_index" disabled></select></label>
 <div id="site" class="grid">
 <label>Thời tiết<input name="weather"></label>
 <label>Nhân lực<input name="personnel"></label>
@@ -119,7 +120,7 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 'use strict';
 const $=s=>document.querySelector(s), projects=$('#projects'), create=$('#create'), record=$('#record');
 const kinds={execution:'Nhật ký thi công',material:'Vật liệu',test:'Thí nghiệm',request:'Yêu cầu nghiệm thu',acceptance:'Nghiệm thu',asbuilt:'Hoàn công',variation:'Phát sinh',eligibility:'Xác nhận đủ điều kiện thanh toán',payment:'Thanh toán'};
-const labels={source_sheet:'Trang tính nguồn',source_row:'Dòng nguồn',gross:'Trước điều chỉnh',adjustments:'Điều chỉnh',net:'Sau điều chỉnh',balance:'Số dư',refs:'Chứng từ',attachment:'Tệp chứng từ',conclusion:'Kết luận',source:'Nguồn',request_ref:'Phiếu yêu cầu',requested_quantity:'KL yêu cầu',request_period:'Kỳ yêu cầu',category:'Nhóm',predecessor:'Công việc trước',reason:'Lý do',actor:'Người nhập',recorded:'Thời điểm',confirmed:'Đã đối chiếu',documents:'Hồ sơ',planned_start:'Bắt đầu',planned_end:'Kết thúc',planned_quantity:'KL dự kiến',document_id:'Mã hồ sơ',title:'Tên hồ sơ',contract_ref:'Mã băm hợp đồng',versions:'Phiên bản',records:'Chi tiết',drafts:'Dự thảo',reviewer:'Người duyệt',accepted_quantity:'KL nghiệm thu',inspection_date:'Ngày nghiệm thu',ceiling:'Giới hạn',allocated:'Đã phân bổ',final_amount:'Giá trị quyết toán',periods:'Các đợt', ...kinds,code:'Mã',boq_code:'Mã BOQ',work:'Công việc',description:'Công việc',unit:'Đơn vị',price:'Đơn giá',quantity:'Khối lượng',unit_price:'Đơn giá',kind:'Loại',zone:'Vị trí',period:'Ngày / đợt',ref:'Chứng từ',notes:'Chi tiết',line:'Dòng',topic:'Chủ đề',quote:'Trích dẫn',planned_date:'Ngày dự kiến',planned_work:'Kế hoạch',actual_work:'Thực hiện',actual_quantity:'KL thực tế',personnel:'Nhân lực',equipment:'Thiết bị',weather:'Thời tiết',evidence_ref:'Bằng chứng',status:'Trạng thái',missing:'Còn thiếu',contract:'Hợp đồng',executed:'Thực hiện',accepted:'Nghiệm thu',eligible:'Đủ điều kiện',paid:'Đã phân bổ',remaining:'Còn lại',amount:'Giá trị'};
+const labels={source_ref:'Tham chiếu trước',source_period:'Kỳ nguồn',source_index:'Dòng nguồn',source_sheet:'Trang tính nguồn',source_row:'Dòng nguồn',gross:'Trước điều chỉnh',adjustments:'Điều chỉnh',net:'Sau điều chỉnh',balance:'Số dư',refs:'Chứng từ',attachment:'Tệp chứng từ',conclusion:'Kết luận',source:'Nguồn',request_ref:'Phiếu yêu cầu',requested_quantity:'KL yêu cầu',request_period:'Kỳ yêu cầu',category:'Nhóm',predecessor:'Công việc trước',reason:'Lý do',actor:'Người nhập',recorded:'Thời điểm',confirmed:'Đã đối chiếu',documents:'Hồ sơ',planned_start:'Bắt đầu',planned_end:'Kết thúc',planned_quantity:'KL dự kiến',document_id:'Mã hồ sơ',title:'Tên hồ sơ',contract_ref:'Mã băm hợp đồng',versions:'Phiên bản',records:'Chi tiết',drafts:'Dự thảo',reviewer:'Người duyệt',accepted_quantity:'KL nghiệm thu',inspection_date:'Ngày nghiệm thu',ceiling:'Giới hạn',allocated:'Đã phân bổ',final_amount:'Giá trị quyết toán',periods:'Các đợt', ...kinds,code:'Mã',boq_code:'Mã BOQ',work:'Công việc',description:'Công việc',unit:'Đơn vị',price:'Đơn giá',quantity:'Khối lượng',unit_price:'Đơn giá',kind:'Loại',zone:'Vị trí',period:'Ngày / đợt',ref:'Chứng từ',notes:'Chi tiết',line:'Dòng',topic:'Chủ đề',quote:'Trích dẫn',planned_date:'Ngày dự kiến',planned_work:'Kế hoạch',actual_work:'Thực hiện',actual_quantity:'KL thực tế',personnel:'Nhân lực',equipment:'Thiết bị',weather:'Thời tiết',evidence_ref:'Bằng chứng',status:'Trạng thái',missing:'Còn thiếu',contract:'Hợp đồng',executed:'Thực hiện',accepted:'Nghiệm thu',eligible:'Đủ điều kiện',paid:'Đã phân bổ',remaining:'Còn lại',amount:'Giá trị'};
 const tabs=['Tổng quan','Dự toán','Tiến độ','Ghi nhận','Chất lượng','Quyết toán'];
 let data,tab=0;
 const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -264,7 +265,23 @@ function openProject(p,i=0){
  updateQuantity();
  render(i);
 }
+function sourceOptions(){
+ const f=record.elements, select=f.source_index;
+ const kind={acceptance:'request',eligibility:'acceptance',payment:'eligibility'}[f.kind.value];
+ select.disabled=!kind;
+ select.parentElement.hidden=!kind;
+ select.replaceChildren(new Option('Chưa liên kết dòng cụ thể',''));
+ if(!kind)return;
+ data.events.forEach((item,i)=>{
+  if(item.kind===kind && item.code===f.code.value && item.zone===f.zone.value.trim()){
+   select.add(new Option('#'+(i+1)+' · '+item.ref+' · '+item.period+' · KL '+(item.quantity||'chưa nhập'),i+1));
+  }
+ });
+}
+record.elements.code.onchange=sourceOptions;
+record.elements.zone.oninput=sourceOptions;
 function updateQuantity(){
+ sourceOptions();
  const execution=record.elements.kind.value==='execution';
  $('#site').hidden=!execution;
  $('#site').querySelectorAll('input').forEach(el=>el.disabled=!execution);
@@ -333,6 +350,8 @@ create.onsubmit=e=>{
 record.onsubmit=e=>{
  e.preventDefault();
  const body=Object.fromEntries(new FormData(record));
+ if(body.source_index)body.source_index=Number(body.source_index);
+ else delete body.source_index;
  if(body.confirmed)body.confirmed=true;
  run(async()=>{
   const file=body.attachment;

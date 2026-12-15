@@ -49,3 +49,7 @@ docker compose -f compose.yaml -f compose.ai.yaml exec ollama ollama pull qwen2.
 ```
 
 Để thử toàn luồng bằng mô hình thật, chạy Ollama trực tiếp trên máy, để trống cổng 8765 rồi chạy `OS_TEST_AI=1 python tests/browser.py` trong môi trường Python ở trên. CI chạy kiểm thử hợp đồng API mô phỏng phản hồi mô hình và kiểm thử Chromium không cần tải mô hình.
+
+## Đối chiếu từng dòng chứng từ
+
+Khi nhập nghiệm thu, xác nhận đủ điều kiện hoặc thanh toán, chọn mã và nhập vị trí trước. Danh sách đối chiếu hiển thị những dòng trước đó cùng mã và vị trí, lần lượt là phiếu yêu cầu, nghiệm thu hoặc xác nhận đủ điều kiện. Chọn đúng dòng để giới hạn tổng các lần phân bổ theo khối lượng nguồn. Nếu để trống, ứng dụng chỉ kiểm tra lũy kế theo mã và vị trí. Phiếu không có khối lượng chỉ cung cấp tham chiếu. Mã chứng từ của lần ghi nhận mới vẫn bắt buộc.

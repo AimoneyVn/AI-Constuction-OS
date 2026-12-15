@@ -19,9 +19,11 @@ def sections(p):
         "Hợp đồng (SHA-256) " + p["contract_ref"], "BOQ (SHA-256) " + p["boq_sha256"],
         "Số liệu do người nhập đối chiếu. Tài liệu này không xác nhận kết quả hoặc phê duyệt chi."]
     units = {row["code"]: row["unit"] for row in p["rows"]}
-    for event in p["events"]:
+    for index, event in enumerate(p["events"], 1):
         lines = [f'{event["code"]} · {event["zone"]} · {event["period"]}',
                  f'Chứng từ {event["ref"]} · Người nhập {event["actor"]} · {event["recorded"]}']
+        if event.get("source_index"):
+            lines.append(f'Căn cứ dòng {event["source_index"]} · {event["source_ref"]} · {event["source_period"]}')
         if event["quantity"]:
             lines.append(f'Khối lượng {event["quantity"]} {units[event["code"]]}')
         for key, label in (("weather", "Thời tiết"), ("personnel", "Nhân lực"),
@@ -30,7 +32,7 @@ def sections(p):
                 lines.append(f"{label} · {event[key]}")
         if event.get("attachment"):
             lines.append("Tệp nguồn (SHA-256) " + event["attachment"]["sha256"])
-        yield TITLES[event["kind"]], lines
+        yield f'#{index} · {TITLES[event["kind"]]}', lines
     for row in p["finance"]:
         yield "Đối chiếu " + row["code"] + " (" + units[row["code"]] + ")", [
             f'Hợp đồng {row["quantity"]} · Phát sinh {row["variation"]} · Thực hiện {row["executed"]}',

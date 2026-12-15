@@ -117,6 +117,7 @@ def exercise(page, folder):
         if quantity:
             record.locator("[name=quantity]").fill(quantity)
         if kind in {"acceptance", "eligibility", "payment"}:
+            record.locator("[name=source_index]").select_option(index=1)
             record.locator("[name=confirmed]").check()
         with page.expect_response(lambda r: r.url == endpoint and r.request.method == "POST") as sent:
             record.locator("button[type=submit]").click()
@@ -144,6 +145,8 @@ def exercise(page, folder):
 
     persisted = page.request.get(endpoint).json()
     assert len(persisted["events"]) == 9
+    assert persisted["events"][-1]["source_ref"] == "DK-01"
+    assert persisted["events"][4]["source_ref"] == "YC-01"
     ledger = next(row for row in persisted["finance"] if row["code"] == "BT01")
     for key, expected in {"accepted": "0.8", "eligible": "0.7", "allocated": "0.6",
                           "remaining": "0.1", "amount": "600000"}.items():
