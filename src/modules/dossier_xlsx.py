@@ -21,7 +21,10 @@ def export_xlsx(dossier, path):
             headers = list(dict.fromkeys(k for row in rows for k in row))
             for col, header in enumerate(headers, 1):
                 _validate_cell_text(header, key, 1, col)
-            sheet.append(headers)
+            for col, header in enumerate(headers, 1):
+                cell = sheet.cell(1, col, header)
+                if isinstance(header, str):
+                    cell.data_type = "s"
             for row_index, row in enumerate(rows, 2):
                 for col, key_name in enumerate(headers, 1):
                     value = row.get(key_name)
