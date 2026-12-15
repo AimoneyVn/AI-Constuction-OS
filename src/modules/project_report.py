@@ -4,7 +4,7 @@ from xml.sax.saxutils import escape
 from docx import Document
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.pagesizes import A4
-from reportlab.platypus import SimpleDocTemplate, Paragraph
+from reportlab.platypus import KeepTogether, SimpleDocTemplate, Paragraph
 
 from .dossier_pdf import _FONT, _header, _render_lock, register_font
 
@@ -63,10 +63,11 @@ def export_report(p, folder):
         story = []
         for title, lines in sections(p):
             word.add_heading(title, 1)
-            story.append(Paragraph(escape(title), heading))
+            group = [Paragraph(escape(title), heading)]
             for line in lines:
                 word.add_paragraph(line)
-                story.append(Paragraph(escape(line).replace("\n", "<br/>"), body))
+                group.append(Paragraph(escape(line).replace("\n", "<br/>"), body))
+            story.append(KeepTogether(group))
         with (folder / "so-cong-trinh.pdf").open("xb") as stream:
             SimpleDocTemplate(stream, pagesize=A4).build(story, onFirstPage=_header, onLaterPages=_header)
     with (folder / "so-cong-trinh.docx").open("xb") as stream:
