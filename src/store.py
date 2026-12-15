@@ -144,7 +144,10 @@ def create(data, raw=None, *, import_key=None):
             raise ValueError("Thiếu người nhập")
         payload = {k: v for k, v in data.items() if k not in ("actor", "recorded")}
         digest = None if raw is None else hashlib.sha256(raw).hexdigest()
-        canonical = json.dumps([payload, digest], sort_keys=True, allow_nan=False)
+        # The built-in fixture is a server-owned command, with regenerated
+        # workbook timestamps. A retry of that command returns its first result.
+        canonical = ("demo-v1" if data.get("demo") is True else
+                     json.dumps([payload, digest], sort_keys=True, allow_nan=False))
         fingerprint = hashlib.sha256(canonical.encode()).hexdigest()
     with _connection(write=True) as db:
         if import_key is not None:

@@ -30,6 +30,8 @@ def sections(p):
                            ("equipment", "Thiết bị"), ("notes", "Ghi chú")):
             if event.get(key):
                 lines.append(f"{label} · {event[key]}")
+        if event.get("concealed"):
+            lines.append("Công việc che khuất · Tham chiếu kiểm tra " + event["review_ref"])
         if event.get("attachment"):
             lines.append("Tệp nguồn (SHA-256) " + event["attachment"]["sha256"])
         yield f'#{index} · {TITLES[event["kind"]]}', lines

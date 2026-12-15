@@ -18,7 +18,7 @@ def settlement(finance, events):
     with localcontext() as ctx:
         ctx.prec = 192
         ctx.traps[Inexact] = True
-        periods = {}
+        periods: dict[str, dict] = {}
 
         def bucket(period):
             return periods.setdefault(period, dict(

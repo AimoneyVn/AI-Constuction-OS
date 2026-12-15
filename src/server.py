@@ -1,6 +1,8 @@
 """Local Phase 1 workbench for synthetic records."""
 import base64
 import hashlib
+import logging
+import sqlite3
 import json
 import os
 import secrets
@@ -11,6 +13,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from openpyxl import Workbook
 from pydantic import BaseModel, ConfigDict, Field
@@ -30,7 +33,8 @@ from src.modules.dossier_xlsx import export_xlsx
 from src.modules.final_account import summarize
 from src.modules.forms import apply_forms
 from src.modules.proposals import propose
-from src.modules.quality import review
+from src.modules.quality import review, checklist_status
+from src.modules.hidden_work import validate_hidden
 from src.modules.project_report import export_report
 
 
@@ -58,7 +62,20 @@ async def access(request: Request, call_next):
     if write and (not request.headers.get("content-length", "").isdigit()
                   or int(request.headers["content-length"]) > 6_000_000):
         return error("Dữ liệu quá lớn", 413)
-    users = json.loads(os.getenv("OS_USERS", "{}"))
+    try:
+        users = json.loads(os.getenv("OS_USERS", "{}"))
+        if not isinstance(users, dict) or any(
+            not isinstance(config, list) or len(config) not in (2, 3)
+            or not all(isinstance(x, str) and x.strip() for x in config[:2])
+            or config[0] not in ("viewer", "editor") or not name.strip()
+            or (len(config) == 3 and (not isinstance(config[2], list)
+                or any(type(n) is not int or n < 1 for n in config[2])))
+            for name, config in users.items()
+        ):
+            raise ValueError
+    except ValueError:
+        return error("Cấu hình OS_USERS không hợp lệ", 503)
+    request.state.can_edit = True
     request.state.actor = "local"
     request.state.allowed = None
     if users:
@@ -74,15 +91,32 @@ async def access(request: Request, call_next):
                         return error("Sai phạm vi", 403)
                     request.state.allowed = set(scope[0])
                 request.state.actor = name
+                request.state.can_edit = role == "editor"
                 if write and role != "editor":
                     return error("Chỉ được xem", 403)
                 break
         else:
             return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="Construction"'})
     response = await call_next(request)
+    if write:
+        logging.getLogger("uvicorn.error").info(
+            "operation=%s status=%d", getattr(request.scope.get("route"), "name", "unknown"),
+            response.status_code)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Frame-Options"] = "DENY"
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request, exc):
+    fields = ", ".join(str(e["loc"][-1]) for e in exc.errors() if e["loc"])
+    return error("Thiếu hoặc sai định dạng dữ liệu " + fields[:160], 422)
+
+
+@app.exception_handler(sqlite3.Error)
+async def database_error(request, exc):
+    logging.getLogger("uvicorn.error").error("SQLite %s", type(exc).__name__)
+    return error("Không thể xử lý dữ liệu. Kiểm tra phiên bản và quyền truy cập SQLite.", 503)
 
 
 @app.exception_handler(ValueError)
@@ -99,15 +133,24 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
 
 
-class Project(Input):
-    sheet: str | None = None
-    header_row: int = 1
-    mapping: dict[str, int] | None = None
+class Profile(Input):
     name: str = Field(min_length=1, max_length=160)
     building: str = ""
     section: str = ""
     contractor: str = ""
     package: str = ""
+
+
+class Checklist(Input):
+    code: str = Field(min_length=1)
+    zone: str = Field(min_length=1)
+    required: list[str] = Field(min_length=1)
+
+
+class Project(Profile):
+    sheet: str | None = None
+    header_row: int = 1
+    mapping: dict[str, int] | None = None
     contract: str = Field(min_length=1, max_length=100000)
     file: str
     start: str
@@ -134,6 +177,8 @@ class Adjustment(Input):
 
 
 class Event(Input):
+    concealed: bool = False
+    review_ref: str = ""
     source_index: int | None = None
     attachment: Attachment | None = None
     kind: str
@@ -150,7 +195,8 @@ class Event(Input):
 
 
 def stamp(request):
-    return dict(actor=request.state.actor, recorded=datetime.now(timezone.utc).isoformat())
+    return dict(actor=request.state.actor, operation=request.scope["route"].name,
+                recorded=datetime.now(timezone.utc).isoformat())
 
 
 def plan_project(p, plan):
@@ -185,6 +231,12 @@ def demo():
                     headers={"Content-Disposition": "attachment; filename=demo.xlsx"})
 
 
+@app.get("/session")
+def session(request: Request):
+    return dict(actor=request.state.actor, can_edit=request.state.can_edit,
+                can_create=request.state.can_edit and request.state.allowed is None)
+
+
 @app.get("/api")
 def projects(request: Request):
     allowed = request.state.allowed
@@ -195,9 +247,21 @@ def projects(request: Request):
 def create(data: Project, request: Request):
     if request.state.allowed is not None:
         return error("Tài khoản giới hạn dự án không thể tạo dự án", 403)
-    raw = base64.b64decode(data.file, validate=True)
+    p, raw = prepare(data, request)
+    return store.create(p, raw, import_key=request.headers.get("idempotency-key"))
+
+
+def prepare(data, request):
+    try:
+        raw = base64.b64decode(data.file, validate=True)
+    except ValueError as exc:
+        raise ValueError("Dữ liệu XLSX không hợp lệ") from exc
     try:
         with ZipFile(BytesIO(raw)) as archive:
+            if len(archive.namelist()) != len(set(archive.namelist())):
+                raise ValueError("Tệp Excel có thành phần trùng tên")
+            if any(name.lower().endswith("vbaproject.bin") for name in archive.namelist()):
+                raise ValueError("Không nhận tệp Excel có macro")
             if sum(f.file_size for f in archive.infolist()) > 16_000_000:
                 raise ValueError("Excel quá lớn")
         rows = read_xlsx(BytesIO(raw), sheet=data.sheet, header_row=data.header_row,
@@ -224,8 +288,46 @@ def create(data: Project, request: Request):
     p["settlement"] = settlement(p["finance"], [])
     p["import_options"] = data.model_dump(include={"sheet", "header_row", "mapping"})
     p["boq_source"] = {"name": "boq.xlsx", "sha256": p["boq_sha256"], "size": len(raw)}
-    return store.create(plan_project(p, Plan(start=data.start, sequence=sequence,
-                                            durations=dict.fromkeys(sequence, data.days))), raw)
+    return plan_project(p, Plan(start=data.start, sequence=sequence,
+                                durations=dict.fromkeys(sequence, data.days))), raw
+
+
+@app.post("/api/demo")
+def demo_project(request: Request):
+    from src.demo import example
+    if request.state.allowed is not None:
+        return error("Tài khoản giới hạn dự án không thể tạo dự án", 403)
+    data, events, adjustments = example()
+    p, raw = prepare(Project(**data), request)
+    p["demo"] = True
+    for row in events:
+        event = Event(**row)
+        if event.attachment:
+            raise ValueError("DEMO chỉ dùng tham chiếu giả lập")
+        append_event(p, event, event.model_dump(exclude={"attachment"}), request)
+    for adjustment in adjustments:
+        p["adjustments"].append(dict(kind="adjustment", **Adjustment(**adjustment).model_dump(), **stamp(request)))
+    p["settlement"] = settlement(p["finance"], p["adjustments"])
+    return store.create(p, raw, import_key=request.headers.get("idempotency-key"))
+
+
+@app.post("/api/{pid}/profile")
+def profile(pid: int, data: Profile, request: Request):
+    def update(p):
+        if p.get("demo") and "DEMO" not in data.name.upper():
+            raise ValueError("Dự án mẫu phải giữ nhãn DEMO")
+        return apply_forms(p | data.model_dump() | stamp(request))
+    return store.update(pid, update)
+
+
+@app.post("/api/{pid}/checklist")
+def checklist(pid: int, data: Checklist, request: Request):
+    def update(p):
+        current = [entry for entry in p.get("checklists", [])
+                   if (entry["code"], entry["zone"]) != (data.code, data.zone)]
+        current.append(checklist_status(p, data.model_dump()))
+        return p | stamp(request) | {"checklists": current}
+    return store.update(pid, update)
 
 
 @app.get("/api/{pid}")
@@ -287,21 +389,30 @@ def record(pid: int, event: Event, request: Request):
     if event.attachment:
         item["attachment"], raw = decode(event.attachment.name, event.attachment.content)
 
-    def append(p):
-        if event.code not in {r["code"] for r in p["rows"]}:
-            raise ValueError("Không có mã BOQ này")
-        if event.kind in ("acceptance", "variation", "payment", "eligibility") and not event.confirmed:
-            raise ValueError("Cần xác nhận đã có chứng từ được duyệt")
-        if event.kind == "execution":
+    return store.update(pid, lambda p: append_event(p, event, item, request), raw)
+
+
+def append_event(p, event, item, request):
+    validate_hidden(item)
+    if event.code not in {r["code"] for r in p["rows"]}:
+        raise ValueError("Không có mã BOQ này")
+    if event.kind in ("acceptance", "variation", "payment", "eligibility") and not event.confirmed:
+        raise ValueError("Cần xác nhận đã có chứng từ được duyệt")
+    if event.kind == "execution":
+        try:
             date.fromisoformat(event.period)
-        audit = stamp(request)
-        p["events"].append(item | audit)
-        finance = summarize(p["rows"], p["events"])
-        link(p["events"][:-1], p["events"][-1])
-        p.update(audit, quality=review(p["events"]), finance=finance)
-        p["settlement"] = settlement(p["finance"], p.setdefault("adjustments", []))
-        return apply_forms(p)
-    return store.update(pid, append, raw)
+        except ValueError as exc:
+            raise ValueError("Ngày nhật ký không phù hợp, cần năm-tháng-ngày") from exc
+    audit = stamp(request)
+    p["events"].append(item | audit)
+    finance = summarize(p["rows"], p["events"], ceiling_at="eligibility")
+    link(p["events"][:-1], p["events"][-1])
+    p.update(audit, quality=review(p["events"]), finance=finance)
+    p["settlement"] = settlement(p["finance"], p.setdefault("adjustments", []))
+    if p.get("checklists"):
+        p["checklists"] = [checklist_status(p, entry) for entry in p["checklists"]]
+    return apply_forms(p)
+
 
 
 class Templates(Input):

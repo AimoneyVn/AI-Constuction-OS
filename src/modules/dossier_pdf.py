@@ -52,7 +52,7 @@ def export_pdf(dossier, path):
         heading = ParagraphStyle("title", fontName=_FONT, fontSize=18, leading=24,
                                  textColor="#124854", spaceAfter=20)
         body = ParagraphStyle("field", fontName=_FONT, fontSize=11, leading=16, spaceAfter=6)
-        story = []
+        story: list = []
         for item in documents:
             if story:
                 story.append(PageBreak())

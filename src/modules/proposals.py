@@ -30,7 +30,7 @@ def _classify(description):
 def propose(rows):
     """Preserve BOQ order and suggest only unambiguous links for reviewer checks."""
     classified = []
-    by_scope = {}
+    by_scope: dict[tuple, list[str]] = {}
     seen = set()
     for row in rows:
         code = row["code"].strip()

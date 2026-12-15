@@ -25,14 +25,17 @@ def _number(record, key):
     return Decimal(value)
 
 
-def summarize(rows, events):
+def summarize(rows, events, *, ceiling_at="execution"):
     """Return JSON-safe balances or reject the entire invalid event stream."""
+    # Preserve the original library contract. Web projects use DATA_V02.
+    if ceiling_at not in ("execution", "eligibility"):
+        raise ValueError("Sai bước kiểm soát trần")
     with localcontext() as ctx:
         # 48 digits per input, room for aggregation and multiplication.
         ctx.prec = 128
         totals = {}
-        zones = defaultdict(lambda: defaultdict(Decimal))
-        periods = defaultdict(lambda: defaultdict(Decimal))
+        zones: defaultdict[tuple, defaultdict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
+        periods: defaultdict[str, defaultdict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
         seen = set()
         for row in rows:
             code = _field(row, "code")
@@ -66,7 +69,8 @@ def summarize(rows, events):
             total[field] += qty
             local[field] += qty
             total["ceiling"] = total["quantity"] + total["variation"]
-            if total["executed"] > total["ceiling"]:
+            limit_field = "eligible" if ceiling_at == "eligibility" else "executed"
+            if total[limit_field] > total["ceiling"]:
                 raise ValueError(f"Vượt khối lượng hợp đồng đã điều chỉnh: {code}")
             if not local["allocated"] <= local["eligible"] <= local["accepted"] <= local["executed"]:
                 raise ValueError(f"Vượt khối lượng tại {code}, {zone}")

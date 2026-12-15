@@ -16,7 +16,7 @@ def review(events):
     The caller isolates projects. A reference is a pointer, never proof of
     validity. Revisions follow input order, not lexical version order.
     """
-    scopes = {}
+    scopes: dict[tuple, dict] = {}
     seen = set()
     for event in events:
         if not isinstance(event, dict) or not isinstance(event.get("kind"), str):
@@ -47,7 +47,7 @@ def review(events):
             scope["missing"].remove(CATEGORIES[kind])
         scope["versions" if kind == "asbuilt" else "records"].append(
             {key: event.get(key, "") for key in ("kind", *fields)}
-            | {key: event[key] for key in ("attachment", "source_index", "source_ref", "source_period") if key in event}
+            | {key: event[key] for key in ("attachment", "source_index", "source_ref", "source_period", "concealed", "review_ref") if key in event}
         )
         if kind == "request":
             scope["drafts"].append({
@@ -58,3 +58,19 @@ def review(events):
                 "accepted_quantity": None, "conclusion": None,
             })
     return list(scopes.values())
+
+
+def checklist_status(project, entry):
+    """Match only explicit required categories to one project's exact scope."""
+    from .documents import Document, missing_documents
+    code, zone, required = (entry[k] for k in ("code", "zone", "required"))
+    if code not in {row["code"] for row in project["rows"]}:
+        raise ValueError("Mã công việc không có trong dự toán")
+    if len(set(required)) != len(required) or set(required) - CATEGORIES.keys():
+        raise ValueError("Danh mục hồ sơ bị trùng hoặc không hợp lệ")
+    pid = str(project["id"])
+    scope = f"{len(code)}:{code}{zone}"
+    docs = [Document(pid, scope, event["kind"], event["ref"]) for event in project["events"]
+            if (event["code"], event["zone"]) == (code, zone)]
+    return dict(code=code, zone=zone, required=required,
+                missing=missing_documents(pid, scope, required, docs))

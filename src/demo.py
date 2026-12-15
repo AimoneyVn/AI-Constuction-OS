@@ -26,7 +26,7 @@ def example():
                             "DEMO • Thanh toán theo hai kỳ.",
                    start="2026-01-05", days=3, sheet="DEMO",
                    file=base64.b64encode(stream.getvalue()).decode("ascii"))
-    events = []
+    events: list[dict] = []
 
     def add(zone, kind, quantity="", period="", source_index=None):
         index = len(events) + 1

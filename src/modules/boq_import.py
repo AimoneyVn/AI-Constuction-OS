@@ -154,7 +154,8 @@ def read_xlsx(path, *, sheet=None, header_row=1, mapping=None, with_source=False
             raise ValueError("Trang tính BOQ không hợp lệ")
         with selected._get_source() as source:
             rows = _sparse_rows(selected, source, header_row)
-            number, header = next(rows, (None, {}))
+            empty: dict[int, dict] = {}
+            number, header = next(rows, (None, empty))
             if number != header_row or not any(c["value"] is not None for c in header.values()):
                 raise ValueError("Không tìm thấy dòng tiêu đề BOQ")
             width = max(header) + 1
