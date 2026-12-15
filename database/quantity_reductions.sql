@@ -1,13 +1,14 @@
+-- Fresh schema. WITHOUT ROWID prevents implicit rowid conflicts bypassing identity guards.
 -- Optional V0.2 extension: apply after schema_v02.sql.
 -- Negative approved variations reduce the eligibility ceiling, never factual execution.
 CREATE TABLE approved_quantity_reduction(
- id TEXT PRIMARY KEY NOT NULL,
+ id TEXT PRIMARY KEY NOT NULL CHECK(typeof(id)='text' AND length(trim(id,char(9,10,11,12,13,32,160)))>0 AND instr(id,char(0))=0),
  boq_id TEXT NOT NULL REFERENCES boq(id),
  change_id TEXT NOT NULL REFERENCES change_request(id),
  qty INTEGER NOT NULL CHECK(typeof(qty)='integer' AND qty>0),
- approval_ref TEXT NOT NULL CHECK(length(trim(approval_ref))>0),
+ approval_ref TEXT NOT NULL CHECK(typeof(approval_ref)='text' AND length(trim(approval_ref,char(9,10,11,12,13,32,160)))>0 AND instr(approval_ref,char(0))=0),
  UNIQUE(boq_id,change_id)
-);
+) WITHOUT ROWID;
 CREATE TRIGGER reduction_guard BEFORE INSERT ON approved_quantity_reduction BEGIN
  SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM change_request c JOIN contract k ON k.project_id=c.project_id JOIN boq b ON b.contract_id=k.id WHERE c.id=NEW.change_id AND c.status='approved' AND b.id=NEW.boq_id) THEN RAISE(ABORT,'reduction not approved for project') END;
  SELECT CASE WHEN EXISTS(SELECT 1 FROM approved_quantity_variation WHERE boq_id=NEW.boq_id AND change_id=NEW.change_id) THEN RAISE(ABORT,'duplicate change direction') END;
