@@ -33,7 +33,14 @@ nav .active{color:#006c60;border-color:currentColor}
 label{font-weight:600;display:block;margin-bottom:16px}
 label :is(input,select,textarea){width:100%;font-weight:400;display:block;margin-top:6px}
 .stat{display:block;font-size:34px;color:#006c60}
-.scroll{max-height:500px;overflow:auto}
+.scroll{max-height:500px;overflow:auto;scrollbar-color:#55847e #edf3f6}
+.scroll:focus-visible{outline:2px solid #008778}
+.records th{z-index:2}
+.records :is(th,td):first-child{position:sticky;left:0;box-shadow:1px 0 #d8e2e8;max-width:min(30vw,240px)}
+.records th:first-child{z-index:3}
+.records td:first-child{background:white;z-index:1}
+.records tr:hover td{background:#effaf8}
+.vnd{text-align:right;font-variant-numeric:tabular-nums}
 table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
 td,th{padding:12px;border-bottom:1px solid #e3e9ed;white-space:pre-wrap;min-width:105px;max-width:440px;overflow-wrap:anywhere}
 th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
@@ -62,7 +69,7 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 <label>Nhà thầu<input name="contractor"></label>
 <label>Gói công việc<input name="package"></label>
 </div>
-<label>Dự toán Excel (.xlsx) <a href="/demo.xlsx" download>Tải bảng mẫu</a><input name="file" type="file" accept=".xlsx" required></label>
+<label>Dự toán Excel (.xls, .xlsx) <a href="/demo.xlsx" download>Tải bảng mẫu</a><input name="file" type="file" accept=".xls,.xlsx" required></label>
 <details id="columns" style="margin-bottom:16px">
 <summary style="cursor:pointer;color:#006c60;font-weight:600">Tùy chọn nhập Excel</summary>
 <p>Để trống tên trang tính để dùng trang mặc định. Dòng tiêu đề được tính từ 1.</p>
@@ -197,12 +204,23 @@ $('#view').addEventListener('click',e=>{
   $('#plan').scrollIntoView();
  }
 });
+// Keep decimal strings exact, including amounts beyond Number.MAX_SAFE_INTEGER.
+function formatVnd(value){
+ const parts=/^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value));
+ if(!parts)return esc(value);
+ const whole=parts[2].replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+ const fraction=(parts[3]||'').replace(/0+$/,'');
+ return parts[1]+whole+(fraction?','+fraction:'');
+}
+const moneyColumns=new Set(['gross','adjustments','net','balance','unit_price','price','amount','final_amount']);
 function table(title,rows){
  if(!rows?.length)return card(title,'<p>Chưa có dữ liệu.</p>');
  const keys=[...new Set(rows.flatMap(Object.keys))];
- return card(title,'<div class="scroll"><table><thead><tr>'+keys.map(k=>'<th>'+esc(labels[k]??k)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+keys.map(k=>{
- const v=row[k];
- return '<td>'+cell(k,v)+'</td>';
+ // allocated is a quantity in the BOQ ledger and money in settlement rows.
+ const money=k=>moneyColumns.has(k)||(k==='allocated'&&keys.includes('adjustments'));
+ const header=k=>'<th scope="col"'+(money(k)?' class="vnd"':'')+'>'+esc(labels[k]??k)+(money(k)?' (VND)':'')+'</th>';
+ return card(title,'<div class="scroll records" tabindex="0" role="region" aria-label="'+esc(title)+'"><table><thead><tr>'+keys.map(header).join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+keys.map(k=>{
+ return money(k)?'<td class="vnd">'+formatVnd(row[k])+'</td>':'<td>'+cell(k,row[k])+'</td>';
  }).join('')+'</tr>').join('')+'</tbody></table></div>');
 }
 function gantt(rows){
