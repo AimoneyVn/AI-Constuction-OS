@@ -6,6 +6,8 @@ def validate_rows(rows):
     result = []
     seen = set()
     for number, row in enumerate(rows, 2):
+        if any(isinstance(row.get(key), bool) for key in ("code", "description", "unit", "quantity", "unit_price")):
+            raise ValueError(f"Invalid boolean at row {number}")
         code = str(row.get("code") or "").strip()
         description = str(row.get("description") or "").strip()
         unit = str(row.get("unit") or "").strip()
