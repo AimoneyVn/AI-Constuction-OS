@@ -161,3 +161,22 @@ class ExportTests(unittest.TestCase):
                                      ["DEMO"] * len(headers))
             finally:
                 book.close()
+
+    def test_nonfinite_values_rejected_without_publication(self):
+        from decimal import Decimal
+        for value in (float("nan"), float("inf"), float("-inf"),
+                      Decimal("NaN"), Decimal("sNaN"),
+                      Decimal("Infinity"), Decimal("-Infinity")):
+            with self.subTest(value=repr(value)), TemporaryDirectory() as folder:
+                path = Path(folder) / "draft.xlsx"
+                dossier = {key: [{"value": value}] for key in
+                           ("register", "schedule", "diary", "documents")}
+                with self.assertRaisesRegex(ValueError, "register!R2C1"):
+                    export_xlsx(dossier, path)
+                self.assertEqual(list(Path(folder).iterdir()), [])
+                original = b"synthetic historical file"
+                path.write_bytes(original)
+                with self.assertRaises(ValueError):
+                    export_xlsx(dossier, path)
+                self.assertEqual(path.read_bytes(), original)
+                self.assertEqual(list(Path(folder).iterdir()), [path])
