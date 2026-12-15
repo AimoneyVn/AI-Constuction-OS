@@ -13,10 +13,12 @@ class QualityMissingTests(unittest.TestCase):
         rows = [dict(code="DEMO-A", description="Bê tông giả lập",
                      unit="m3", quantity=Decimal("2.5"),
                      unit_price=Decimal("100"))]
-        docs = build_dossier(rows, "DEMO-CONTRACT", ["DEMO-A"],
-                             date(2026, 1, 1), {"DEMO-A": 1})["documents"]
+        dossier = build_dossier(rows, "DEMO-CONTRACT", ["DEMO-A"],
+                                date(2026, 1, 1), {"DEMO-A": 1})
+        docs = dossier["documents"]
         before = deepcopy(docs)
         issues = missing_quality_fields(docs)
+        self.assertEqual(dossier["missing_quality"], issues)
         self.assertTrue(docs)
         self.assertEqual(len(issues), len(docs))
         for doc, issue in zip(docs, issues):
