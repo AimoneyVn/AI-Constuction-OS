@@ -98,3 +98,21 @@ class DataTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("INSERT OR REPLACE INTO approved_quantity_variation VALUES('v2','b','v',1,'synthetic')")
         self.assertEqual(self.db.execute('SELECT id,qty FROM approved_quantity_variation').fetchone(),('v1',30))
+
+    def test_boq_integer_storage(self):
+        for scale, quantity in [(1.5, 100), (1000, 1.5), ('bad', 100), (1000, 'bad')]:
+            with self.subTest(scale=scale, quantity=quantity):
+                with self.assertRaises(sqlite3.IntegrityError):
+                    self.db.execute("INSERT INTO boq VALUES(?,?,?,?,?)", ('new','c','m3',scale,quantity))
+        self.db.execute("INSERT INTO boq VALUES('zero','c','m3',1000,0)")
+
+    def test_replace_boq_rejected(self):
+        self.db.execute('PRAGMA recursive_triggers=OFF')
+        self.add('e','executed',100)
+        self.add('a','accepted',100)
+        self.add('g','eligible',100)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT OR REPLACE INTO boq VALUES('b','c','m3',1,1)")
+        self.assertEqual(self.db.execute("SELECT scale,quantity FROM boq WHERE id='b'").fetchone(), (1000,100))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO boq VALUES(NULL,'c','m3',1000,100)")
