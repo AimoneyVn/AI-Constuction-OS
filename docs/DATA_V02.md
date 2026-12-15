@@ -9,3 +9,6 @@ Eligibility totals across all scopes of a BOQ cannot exceed its immutable baseli
 
 ## Ledger hardening
 BEFORE INSERT guards reject duplicate event IDs and variation IDs or business keys, including INSERT OR REPLACE with recursive triggers disabled. The reduction extension has an equivalent guard. Existing databases need a migration; this change applies to fresh schema loads. Foreign keys must still be enabled per connection.
+
+## BOQ integrity
+Scale and baseline quantity must have SQLite integer storage after affinity conversion. Zero baseline is permitted; scale must be positive. Duplicate or NULL BOQ identities are rejected before conflict resolution, including replacement with recursive triggers disabled. Fresh schema only; no migration or approval authority is provided.
