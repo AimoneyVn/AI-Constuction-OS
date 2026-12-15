@@ -1,4 +1,5 @@
 """Run with python tests/browser.py after installing Playwright and Chromium."""
+import json
 import os
 import shutil
 import socket
@@ -14,6 +15,8 @@ from urllib.error import URLError
 from urllib.request import urlopen
 from zipfile import ZipFile
 
+from docx import Document
+from openpyxl import load_workbook
 from pypdf import PdfReader
 from playwright.sync_api import expect, sync_playwright
 
@@ -22,7 +25,7 @@ URL = "http://127.0.0.1:8765"
 
 
 @contextmanager
-def server(folder):
+def server(folder, *, fresh=True):
     with socket.socket() as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind(("127.0.0.1", 8765))
@@ -34,7 +37,7 @@ def server(folder):
                 raise RuntimeError("Server exited during startup")
             try:
                 with urlopen(URL + "/api", timeout=1) as response:
-                    if response.read().strip() != b"[]":
+                    if fresh and response.read().strip() != b"[]":
                         raise RuntimeError("Expected an empty test database")
                 break
             except URLError:
@@ -65,13 +68,24 @@ def exercise(page, folder):
     create.locator("[name=name]").fill(title)
     contract = "Thanh toán theo đợt." if os.getenv("OS_TEST_AI") == "1" else "HĐ mẫu 01\nThanh toán theo đợt."
     create.locator("[name=contract]").fill(contract)
-    create.locator("[name=file]").set_input_files(path)
     create.locator("#columns summary").click()
     create.locator("[name=sheet]").fill("Sheet")
     for i, field in enumerate(("code", "description", "unit", "quantity", "unit_price"), 1):
         create.locator(f"[name=map_{field}]").fill(str(i))
     create.locator("[name=start]").fill("2026-12-14")
     create.locator("[name=days]").fill("2")
+    duplicate = folder / "duplicate.xlsx"
+    workbook = load_workbook(path)
+    workbook.active["A3"] = workbook.active["A2"].value
+    workbook.save(duplicate)
+    workbook.close()
+    create.locator("[name=file]").set_input_files(duplicate)
+    with page.expect_response(lambda r: r.url == URL + "/api" and r.request.method == "POST") as invalid:
+        create.locator("button").last.click()
+    assert invalid.value.status == 400, invalid.value.text()
+    expect(page.locator("#notice")).to_contain_text(invalid.value.json()["error"])
+    assert page.request.get(URL + "/api").json() == []
+    create.locator("[name=file]").set_input_files(path)
     with page.expect_response(lambda r: r.url == URL + "/api" and r.request.method == "POST") as sent:
         create.locator("button").last.click()
     assert sent.value.ok, sent.value.text()
@@ -178,12 +192,53 @@ def exercise(page, folder):
     pdf = PdfReader(BytesIO(response.body()))
     assert any("BT01" in sheet.extract_text() for sheet in pdf.pages)
 
+    snapshot = page.request.get(endpoint).json()
+    assert snapshot == changed.value.json()
     with page.expect_download() as download:
         page.locator("#export").click()
     with ZipFile(download.value.path()) as archive:
         assert archive.testzip() is None
         assert archive.read("sources/" + digest + ".pdf") == original
         assert {".xlsx", ".docx", ".pdf"} <= {Path(n).suffix for n in archive.namelist()}
+        assert archive.read("sources/" + snapshot["boq_sha256"] + ".xlsx") == path.read_bytes()
+        assert json.loads(archive.read("project.json")) == snapshot
+        for name, tokens in {
+            "du-thao": ("BT01", "Bê tông lót", "YC-01"),
+            "so-cong-trinh": ("Số dư", "99499.75", "TT-02"),
+        }.items():
+            word = Document(BytesIO(archive.read(name + ".docx")))
+            reader = PdfReader(BytesIO(archive.read(name + ".pdf")))
+            word_text = "\n".join(p.text for p in word.paragraphs)
+            pdf_text = "\n".join(sheet.extract_text() for sheet in reader.pages)
+            for token in tokens:
+                assert token in word_text, (name, "docx", token)
+                assert token in pdf_text, (name, "pdf", token)
+        book = load_workbook(BytesIO(archive.read("du-thao.xlsx")), read_only=True)
+        try:
+            for sheet, token in (("rows", "Bê tông lót"), ("events", "Nhật ký thử nghiệm"),
+                                 ("totals", "99499.75")):
+                assert any(token in row for row in book[sheet].values), (sheet, token)
+        finally:
+            book.close()
+    assert not errors, errors
+    return snapshot, original
+
+
+def verify_restart(page, folder, snapshot, original):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    endpoint = f"{URL}/api/{snapshot['id']}"
+    assert page.request.get(endpoint).json() == snapshot
+    page.goto(URL)
+    page.get_by_role("button", name="Dự toán", exact=True).click()
+    with page.expect_download() as source:
+        page.get_by_role("link", name="boq.xlsx", exact=True).click()
+    assert source.value.path().read_bytes() == (folder / "demo.xlsx").read_bytes()
+    digest = snapshot["events"][1]["attachment"]["sha256"]
+    assert page.request.get(endpoint + "/files/" + digest).body() == original
+    page.get_by_role("button", name="Quyết toán", exact=True).click()
+    expect(page.locator("#view")).to_contain_text("99499.75")
+    title = snapshot["name"]
     page.set_viewport_size({"width": 390, "height": 844})
     page.reload()
     expect(page.locator("#projects")).to_contain_text(title)
@@ -191,11 +246,17 @@ def exercise(page, folder):
 
 
 if __name__ == "__main__":
-    with TemporaryDirectory() as tmp, server(Path(tmp)), sync_playwright() as playwright:
+    with TemporaryDirectory() as tmp, sync_playwright() as playwright:
         chromium = os.getenv("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or shutil.which("chromium")
         browser = playwright.chromium.launch(executable_path=chromium)
         try:
-            exercise(browser.new_page(), Path(tmp))
+            folder = Path(tmp)
+            with server(folder):
+                page = browser.new_page()
+                snapshot, original = exercise(page, folder)
+                page.close()
+            with server(folder, fresh=False):
+                verify_restart(browser.new_page(), folder, snapshot, original)
         finally:
             browser.close()
     print("Browser pilot passed")
