@@ -143,3 +143,21 @@ class ExportTests(unittest.TestCase):
                     self.assertEqual(sheet["A2"].value, value)
             finally:
                 book.close()
+
+    def test_formula_like_headers_are_literal(self):
+        headers = ["=1+1", "=HYPERLINK(\"https://example.invalid\",\"DEMO\")",
+                   "#N/A", "+DEMO", "-DEMO", "@DEMO"]
+        dossier = {key: [dict.fromkeys(headers, "DEMO")] for key in
+                   ("register", "schedule", "diary", "documents")}
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "draft.xlsx"
+            export_xlsx(dossier, path)
+            book = load_workbook(path)
+            try:
+                for sheet in book:
+                    self.assertEqual([cell.value for cell in sheet[1]], headers)
+                    self.assertTrue(all(cell.data_type == "s" for cell in sheet[1]))
+                    self.assertEqual([cell.value for cell in sheet[2]],
+                                     ["DEMO"] * len(headers))
+            finally:
+                book.close()
