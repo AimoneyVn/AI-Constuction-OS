@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 import os
+import math
 from decimal import Decimal
 
 def _validate_cell_text(value, sheet, row, col):
@@ -28,6 +29,9 @@ def export_xlsx(dossier, path):
             for row_index, row in enumerate(rows, 2):
                 for col, key_name in enumerate(headers, 1):
                     value = row.get(key_name)
+                    if ((isinstance(value, float) and not math.isfinite(value)) or
+                            (isinstance(value, Decimal) and not value.is_finite())):
+                        raise ValueError(f"Non-finite Excel value: {key}!R{row_index}C{col}")
                     if isinstance(value, Decimal):
                         value = str(value)  # preserve exact decimal precision
                     elif isinstance(value, list):
