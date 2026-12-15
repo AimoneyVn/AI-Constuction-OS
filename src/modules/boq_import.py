@@ -61,7 +61,7 @@ _HEADERS = {
     "description": ("mô tả", "tên công việc", "nội dung công việc", "tên công tác", "diễn giải"),
     "unit": ("đvt", "đơn vị", "đơn vị tính"),
     "quantity": ("khối lượng", "kl", "số lượng"),
-    "unit_price": ("đơn giá", "đơn giá (vnđ)", "đơn giá (đồng)", "unit price"),
+    "unit_price": ("đơn giá", "đơn giá (vnđ)", "đơn giá (vnd)", "đơn giá (đồng)", "unit price"),
 }
 
 
