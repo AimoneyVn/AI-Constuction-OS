@@ -1,12 +1,15 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
-& .\setup.bat native
-if ($LASTEXITCODE -ne 0) { throw 'setup.bat failed' }
 $env:OS_DB = Join-Path $env:RUNNER_TEMP "alpha-$([guid]::NewGuid()).db"
 Remove-Item Env:DOSSIER_FONT -ErrorAction SilentlyContinue
 $api = 'http://127.0.0.1:8765/api'
 foreach ($step in 1, 2) {
-    $proc = Start-Process -FilePath $env:ComSpec -ArgumentList '/c start.bat native' -PassThru -NoNewWindow
+    if ($step -eq 2) {
+        & .\setup.bat native
+        if ($LASTEXITCODE -ne 0) { throw "setup.bat failed" }
+    }
+    $command = if ($step -eq 1) { '/c CHAY.bat' } else { '/c start.bat native' }
+    $proc = Start-Process -FilePath $env:ComSpec -ArgumentList $command -PassThru -NoNewWindow
     try {
         $ready = $false
         foreach ($attempt in 1..45) {

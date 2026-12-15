@@ -10,7 +10,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TOP = {"README.md", ".env.example", "setup.bat", "start.bat", "stop.bat",
+TOP = {"README.md", ".env.example", "CHAY.bat", "setup.bat", "start.bat", "stop.bat",
        "Dockerfile", "compose.yaml", "compose.ai.yaml", "requirements-phase1.txt",
        ".dockerignore", ".gitignore", "AGENTS.md", "frontend/app.html", "tests/windows-smoke.ps1"}
 
@@ -35,7 +35,7 @@ def build(folder):
     with TemporaryDirectory() as tmp:
         subprocess.run([sys.executable, "-m", "src.demo", tmp], cwd=ROOT, check=True)
         files = {name: git("show", "HEAD:" + name) for name in sorted(selected)}
-        for name in ("setup.bat", "start.bat", "stop.bat"):
+        for name in ("CHAY.bat", "setup.bat", "start.bat", "stop.bat"):
             files[name] = files[name].replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
         for name in ("DEMO.json", "DEMO.xlsx", "DEMO.docx"):
             files["samples/" + name] = (Path(tmp) / name).read_bytes()

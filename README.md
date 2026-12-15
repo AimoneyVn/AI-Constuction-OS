@@ -1,7 +1,7 @@
 # AI Construction OS VN
 Ứng viên Alpha chạy cục bộ với dữ liệu giả lập. [Hướng dẫn Windows](docs/WINDOWS.md) · [Giới hạn và hướng dẫn kiểm tra](docs/RELEASE_NOTES_ALPHA.md) · [Ma trận bằng chứng](docs/PHASE1_MATRIX.md).
 
-**Dùng thử nhanh trên Windows** với Python 3.12. Mở Command Prompt trong thư mục đã giải nén, chạy `setup.bat native` rồi `start.bat native`. Mở http://127.0.0.1:8765 và chọn **Tạo dự án mẫu**. Dùng cửa sổ thứ hai để chạy `stop.bat native`. Hệ thống lưu tại private_data/site.db. Chỉ dùng trên máy riêng.
+**Dùng thử nhanh trên Windows** với Python 3.12. Giải nén toàn bộ ZIP, nhấp đúp **CHAY.bat**, chờ cài thư viện lần đầu và giữ cửa sổ mở. Nếu cần chạy thủ công, mở Command Prompt trong thư mục đã giải nén, chạy `setup.bat native` rồi `start.bat native`. Mở http://127.0.0.1:8765 và chọn **Tạo dự án mẫu**. Dùng cửa sổ thứ hai để chạy `stop.bat native`. Hệ thống lưu tại private_data/site.db. Chỉ dùng trên máy riêng.
 
 DEMO có hai vị trí, nghiệm thu từng phần, hai lần thanh toán, hai phiên bản bản vẽ mỗi vị trí và khoản giữ lại. Số dư dự thảo là 650.000 VND. Các cờ xác nhận mô phỏng dữ liệu lịch sử giả lập. Không sử dụng như bằng chứng. Bản đóng gói có samples/DEMO.xlsx và samples/DEMO.json. Từ mã nguồn có thể tạo chúng bằng `python -m src.demo samples`.
 

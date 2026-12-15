@@ -29,6 +29,15 @@ async def serve():
         server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8765))
 
         async def watch():
+            if os.getenv("OS_OPEN_BROWSER") == "1" and not os.getenv("CI"):
+                while not server.started and not STOP.exists():
+                    await asyncio.sleep(0.1)
+                if server.started and not STOP.exists():
+                    import webbrowser
+                    try:
+                        await asyncio.to_thread(webbrowser.open, "http://127.0.0.1:8765/")
+                    except (OSError, webbrowser.Error):
+                        print("Mo http://127.0.0.1:8765/ tren trinh duyet.")
             while not STOP.exists():
                 await asyncio.sleep(0.25)
             server.should_exit = True

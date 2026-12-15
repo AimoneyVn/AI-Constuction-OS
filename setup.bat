@@ -24,12 +24,20 @@ echo Kiem tra ket noi Internet, dung luong Docker va loi build o tren. Chay lai 
 exit /b 1
 
 :native
+if exist ".venv\Scripts\python.exe" goto deps
+py -3.12 -c "import sys" >nul 2>&1
+if errorlevel 1 goto fallback
+py -3.12 -m venv .venv || exit /b 1
+goto deps
+:fallback
 python -c "import sys; sys.exit(0 if sys.version_info[:2]==(3,12) else 1)" || goto python_error
-if not exist ".venv\Scripts\python.exe" python -m venv .venv
-if errorlevel 1 exit /b 1
+python -m venv .venv || exit /b 1
+:deps
+".venv\Scripts\python.exe" -c "import sys; sys.exit(0 if sys.version_info[:2]==(3,12) else 1)" || goto python_error
 ".venv\Scripts\python.exe" -m pip install -r requirements-phase1.txt || exit /b 1
 echo Cai dat xong. Chay start.bat native.
 exit /b 0
 :python_error
-echo Can Python 3.12 trong PATH.
+echo Can Python 3.12. Tai Windows installer tai https://www.python.org/downloads/release/python-31210/
+ echo Chon Add python.exe to PATH, sau do mo lai CHAY.bat.
 exit /b 1
