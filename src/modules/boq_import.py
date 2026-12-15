@@ -139,6 +139,19 @@ def _manual_columns(mapping, width):
     return {field: index - 1 for field, index in mapping.items()}
 
 
+def _read_sheet(rows, header_row, mapping, source_sheet):
+    empty: dict[int, dict] = {}
+    number, header = next(rows, (None, empty))
+    if number != header_row or not any(c["value"] is not None for c in header.values()):
+        raise ValueError("Không tìm thấy dòng tiêu đề BOQ")
+    width = max(header) + 1
+    if mapping is None:
+        columns = _columns(header.get(i, {}).get("value") for i in range(width))
+    else:
+        columns = _manual_columns(mapping, width)
+    return _validate(_records(rows, columns), source_sheet)
+
+
 def read_xlsx(path, *, sheet=None, header_row=1, mapping=None, with_source=False):
     """Select a sheet by name. Row and manual column numbers are one-based."""
     from openpyxl import load_workbook
@@ -154,17 +167,79 @@ def read_xlsx(path, *, sheet=None, header_row=1, mapping=None, with_source=False
             raise ValueError("Trang tính BOQ không hợp lệ")
         with selected._get_source() as source:
             rows = _sparse_rows(selected, source, header_row)
-            empty: dict[int, dict] = {}
-            number, header = next(rows, (None, empty))
-            if number != header_row or not any(c["value"] is not None for c in header.values()):
-                raise ValueError("Không tìm thấy dòng tiêu đề BOQ")
-            width = max(header) + 1
-            if mapping is None:
-                columns = _columns(header.get(i, {}).get("value") for i in range(width))
-            else:
-                columns = _manual_columns(mapping, width)
-            return _validate(_records(rows, columns), selected.title if with_source else None)
+            return _read_sheet(rows, header_row, mapping, selected.title if with_source else None)
     except (InvalidOperation, IndexError, OverflowError) as exc:
         raise ValueError("Dữ liệu ô Excel không hợp lệ") from exc
     finally:
         book.close()
+
+
+def _xls_rows(book, selected, header_row):
+    """Read BIFF8, retaining formula coordinates hidden behind xlrd cached values."""
+    from struct import unpack_from
+    from xlrd import XL_CELL_EMPTY, XL_CELL_NUMBER, XL_CELL_TEXT
+    from xlrd.biffh import XL_EOF, XL_FORMULA_OPCODES
+
+    # xlrd 2.0.2 retains the original stream with on_demand=True.
+    offset = selected._position
+    formulas = set()
+    while True:
+        opcode, size = unpack_from("<HH", book.mem, offset)
+        offset += 4
+        if opcode == XL_EOF:
+            break
+        if opcode in XL_FORMULA_OPCODES:
+            formulas.add(unpack_from("<HH", book.mem, offset))
+        offset += size
+
+    total = 0
+    for row in range(selected.nrows):
+        total += selected.row_len(row)
+        if total > 250000:
+            raise ValueError("Trang BOQ vượt giới hạn 250.000 ô")
+        if row < header_row - 1:
+            continue
+        cells = {}
+        for col, cell in enumerate(selected.row(row)):
+            value = cell.value
+            kind = "invalid"
+            if (row, col) in formulas:
+                kind, value = "f", "="
+            elif cell.ctype == XL_CELL_EMPTY:
+                continue
+            elif cell.ctype == XL_CELL_TEXT:
+                kind = "s"
+            elif cell.ctype == XL_CELL_NUMBER:
+                # BIFF stores doubles, without a decimal literal like OOXML.
+                kind = "n"
+                value = Decimal(str(int(value) if value.is_integer() else value))
+            cells[col] = {"value": value, "data_type": kind}
+        yield row + 1, cells
+
+
+def read_xls(path, *, sheet=None, header_row=1, mapping=None, with_source=False):
+    """Read an Excel 97–2003 workbook, using the first sheet unless named."""
+    import xlrd
+    from io import StringIO
+    from pathlib import Path
+
+    if type(header_row) is not int or not 1 <= header_row <= 65536:
+        raise ValueError("Số dòng tiêu đề không hợp lệ")
+    raw = path.read() if hasattr(path, "read") else Path(path).read_bytes()
+    if not raw.startswith(bytes.fromhex("D0CF11E0A1B11AE1")):
+        raise ValueError("Tệp XLS không hợp lệ")
+    try:
+        with xlrd.open_workbook(file_contents=raw, on_demand=True, ragged_rows=True,
+                                logfile=StringIO()) as book:
+            if book.biff_version != 80:
+                raise ValueError("Chỉ hỗ trợ XLS Excel 97–2003")
+            if sheet is not None and (not isinstance(sheet, str) or sheet not in book.sheet_names()):
+                raise ValueError("Không tìm thấy trang tính BOQ")
+            selected = book.sheet_by_index(0) if sheet is None else book.sheet_by_name(sheet)
+            rows = _xls_rows(book, selected, header_row)
+            return _read_sheet(rows, header_row, mapping, selected.name if with_source else None)
+    except ValueError:
+        raise
+    except Exception as exc:
+        # Malformed compound documents can raise struct, index or parser errors.
+        raise ValueError("Không đọc được tệp XLS Excel 97–2003") from exc
