@@ -242,6 +242,27 @@ def verify_restart(page, folder, snapshot, original):
     page.set_viewport_size({"width": 390, "height": 844})
     page.reload()
     expect(page.locator("#projects")).to_contain_text(title)
+    page.locator("#new").click()
+    with page.expect_response(URL + "/api/demo") as created:
+        page.locator("#demo").click()
+    demo = created.value.json()
+    assert demo["demo"] and len(demo["settlement"]["periods"]) == 2
+    project_url = URL + "/api/" + str(demo["id"])
+    page.get_by_text("Chỉnh sửa thông tin dự án", exact=True).click()
+    form = page.locator("#profile")
+    form.locator("[name=building]").fill("DEMO • Khu phụ")
+    form.locator("[type=checkbox]").check()
+    with page.expect_response(project_url + "/profile") as changed:
+        form.locator("button").click()
+    assert changed.value.json()["documents"][0]["building"] == "DEMO • Khu phụ"
+    page.get_by_role("button", name="Chất lượng", exact=True).click()
+    form = page.locator("#checklist")
+    form.locator("[name=zone]").fill("DEMO A")
+    for kind in ("test", "acceptance"):
+        form.locator(f"[value={kind}]").check()
+    with page.expect_response(project_url + "/checklist") as checked:
+        form.locator("button").click()
+    assert checked.value.json()["checklists"][0]["missing"] == ["test"]
     assert not errors, errors
 
 
