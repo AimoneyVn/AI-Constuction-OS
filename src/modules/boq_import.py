@@ -31,11 +31,18 @@ def read_xlsx(path):
     book = load_workbook(path, read_only=True, data_only=False)
     try:
         sheet = book.active
-        rows = sheet.iter_rows(values_only=True)
+        rows = sheet.iter_rows()
         expected = ("code", "description", "unit", "quantity", "unit_price")
-        if next(rows, None) != expected:
+        header = next(rows, ())
+        if tuple(cell.value for cell in header) != expected:
             raise ValueError("Invalid BOQ headers")
-        return validate_rows(dict(zip(expected, row)) for row in rows
-                             if any(value is not None for value in row))
+        def literal_rows():
+            for number, row in enumerate(rows, 2):
+                if any(cell.data_type in ("f", "e") for cell in row):
+                    raise ValueError(f"Formula or Excel error at row {number}")
+                values = tuple(cell.value for cell in row)
+                if any(value is not None for value in values):
+                    yield dict(zip(expected, values))
+        return validate_rows(literal_rows())
     finally:
         book.close()
