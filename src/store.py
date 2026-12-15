@@ -1,4 +1,5 @@
 """SQLite project snapshots. Every write appends one complete revision."""
+import hashlib
 import json
 import os
 import sqlite3
@@ -30,6 +31,13 @@ def _connection(write=False):
                 BEFORE INSERT ON project_snapshots
                 WHEN EXISTS(SELECT 1 FROM project_snapshots WHERE sequence=NEW.sequence)
                 BEGIN SELECT RAISE(ABORT,'immutable snapshot'); END""")
+            db.execute("""CREATE TABLE IF NOT EXISTS source_files(
+                project INTEGER NOT NULL, digest TEXT NOT NULL, content BLOB NOT NULL,
+                PRIMARY KEY(project,digest))""")
+            for operation in ("UPDATE", "DELETE"):
+                db.execute(f"""CREATE TRIGGER IF NOT EXISTS source_no_{operation}
+                    BEFORE {operation} ON source_files
+                    BEGIN SELECT RAISE(ABORT, 'immutable source'); END""")
             if write:
                 db.execute("BEGIN IMMEDIATE")
             yield db
@@ -72,13 +80,32 @@ def _append(db, pid, data):
     return json.loads(body)
 
 
-def create(data):
+def _save_file(db, pid, raw):
+    if raw is not None:
+        digest = hashlib.sha256(raw).hexdigest()
+        db.execute("INSERT OR IGNORE INTO source_files VALUES (?,?,?)", (pid, digest, raw))
+
+
+def source(pid, digest):
+    with _connection() as db:
+        row = db.execute("SELECT content FROM source_files WHERE project=? AND digest=?",
+                         (pid, digest)).fetchone()
+    if not row:
+        raise KeyError(digest)
+    if hashlib.sha256(row[0]).hexdigest() != digest:
+        raise ValueError("Mã băm chứng từ không khớp")
+    return row[0]
+
+
+def create(data, raw=None):
     with _connection(write=True) as db:
         pid, = db.execute("SELECT coalesce(max(project),0)+1 FROM project_snapshots").fetchone()
+        _save_file(db, pid, raw)
         return _append(db, pid, data)
 
 
-def update(pid, transform):
+def update(pid, transform, raw=None):
     with _connection(write=True) as db:
         current = _latest(db, pid)
+        _save_file(db, pid, raw)
         return _append(db, current["id"], transform(current))

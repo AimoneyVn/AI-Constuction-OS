@@ -26,7 +26,11 @@ def export_xlsx(dossier, path):
     book = Workbook()
     book.remove(book.active)
     try:
-        for key in ("register", "schedule", "diary", "documents", "finance", "events", "quality"):
+        if "settlement" in dossier:
+            summary = dossier["settlement"]
+            dossier = dict(dossier, totals=[{k: v for k, v in summary.items() if k != "periods"}],
+                           periods=summary["periods"])
+        for key in ("register", "schedule", "diary", "documents", "finance", "events", "quality", "totals", "periods", "adjustments"):
             if key not in dossier:
                 continue
             sheet = book.create_sheet(key)

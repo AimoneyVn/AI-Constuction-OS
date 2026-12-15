@@ -47,6 +47,7 @@ def review(events):
             scope["missing"].remove(CATEGORIES[kind])
         scope["versions" if kind == "asbuilt" else "records"].append(
             {key: event.get(key, "") for key in ("kind", *fields)}
+            | ({"attachment": event["attachment"]} if event.get("attachment") else {})
         )
         if kind == "request":
             scope["drafts"].append({

@@ -17,6 +17,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from src import store
+from src.modules.ai_review import analyze_project
+from src.modules.evidence import decode
+from src.modules.settlement import settlement
 from src.modules.boq_import import read_xlsx
 from src.modules.contract import analyze
 from src.modules.dossier_docx import export_docx
@@ -112,7 +115,21 @@ class Plan(Input):
     durations: dict[str, int]
 
 
+class Attachment(Input):
+    name: str
+    content: str
+
+
+class Adjustment(Input):
+    category: str
+    ref: str
+    amount: str
+    period: str
+    confirmed: bool
+
+
 class Event(Input):
+    attachment: Attachment | None = None
     kind: str
     code: str
     zone: str = Field(min_length=1)
@@ -196,13 +213,53 @@ def create(data: Project, request: Request):
              contract_ref=hashlib.sha256(data.contract.encode()).hexdigest(),
              boq_sha256=hashlib.sha256(raw).hexdigest(), rows=rows, proposals=propose(rows),
              events=[], quality=[], finance=summarize(rows, []), **stamp(request))
+    p["adjustments"] = []
+    p["settlement"] = settlement(p["finance"], [])
+    p["boq_source"] = {"name": "boq.xlsx", "sha256": p["boq_sha256"], "size": len(raw)}
     return store.create(plan_project(p, Plan(start=data.start, sequence=sequence,
-                                            durations=dict.fromkeys(sequence, data.days))))
+                                            durations=dict.fromkeys(sequence, data.days))), raw)
 
 
 @app.get("/api/{pid}")
 def project(pid: int):
-    return store.get(pid)
+    p = store.get(pid)
+    p.setdefault("adjustments", [])
+    if "settlement" not in p:
+        p["settlement"] = settlement(p["finance"], p["adjustments"])
+    return p
+
+
+@app.post("/api/{pid}/ai")
+def ai(pid: int, request: Request):
+    # The BOQ and contract are immutable. Do not lock the database during inference.
+    suggestions = analyze_project(store.get(pid))
+    return store.update(pid, lambda p: p | stamp(request) | {"ai": suggestions})
+
+
+@app.post("/api/{pid}/adjustments")
+def adjust(pid: int, adjustment: Adjustment, request: Request):
+    def append(p):
+        audit = stamp(request)
+        adjustments = p.setdefault("adjustments", [])
+        adjustments.append(dict(kind="adjustment", **adjustment.model_dump(), **audit))
+        return p | audit | {"settlement": settlement(p["finance"], adjustments)}
+    return store.update(pid, append)
+
+
+def sources(p):
+    files = {e["attachment"]["sha256"]: e["attachment"] for e in p["events"] if e.get("attachment")}
+    if "boq_source" in p:
+        files[p["boq_sha256"]] = p["boq_source"]
+    return files
+
+
+@app.get("/api/{pid}/files/{digest}")
+def original(pid: int, digest: str):
+    from urllib.parse import quote
+    metadata = sources(store.get(pid))[digest]
+    return Response(store.source(pid, digest), media_type="application/octet-stream", headers={
+        "Content-Disposition": "attachment; filename*=UTF-8''" + quote(metadata["name"]),
+        "X-Content-Type-Options": "nosniff"})
 
 
 @app.get("/api/{pid}/history")
@@ -217,6 +274,11 @@ def reschedule(pid: int, plan: Plan, request: Request):
 
 @app.post("/api/{pid}")
 def record(pid: int, event: Event, request: Request):
+    item = event.model_dump(exclude={"attachment"})
+    raw = None
+    if event.attachment:
+        item["attachment"], raw = decode(event.attachment.name, event.attachment.content)
+
     def append(p):
         if event.code not in {r["code"] for r in p["rows"]}:
             raise ValueError("Không có mã BOQ này")
@@ -225,10 +287,11 @@ def record(pid: int, event: Event, request: Request):
         if event.kind == "execution":
             date.fromisoformat(event.period)
         audit = stamp(request)
-        p["events"].append(event.model_dump() | audit)
+        p["events"].append(item | audit)
         p.update(audit, quality=review(p["events"]), finance=summarize(p["rows"], p["events"]))
+        p["settlement"] = settlement(p["finance"], p.setdefault("adjustments", []))
         return apply_forms(p)
-    return store.update(pid, append)
+    return store.update(pid, append, raw)
 
 
 class Templates(Input):
@@ -253,13 +316,16 @@ def preview(pid: int):
 
 @app.get("/api/{pid}/zip")
 def download(pid: int):
-    p = store.get(pid)
+    p = project(pid)
     data = BytesIO()
     with TemporaryDirectory() as folder, ZipFile(data, "w", ZIP_DEFLATED) as archive:
         for ext, export in (("docx", export_docx), ("xlsx", export_xlsx), ("pdf", export_pdf)):
             path = Path(folder) / f"du-thao.{ext}"
             export(p, path)
             archive.write(path, path.name)
+        for digest, metadata in sources(p).items():
+            suffix = Path(metadata["name"]).suffix.lower()
+            archive.writestr(f"sources/{digest}{suffix}", store.source(pid, digest))
         archive.writestr("project.json", json.dumps(p, ensure_ascii=False, indent=2))
     return Response(data.getvalue(), media_type="application/zip", headers={
         "Content-Disposition": f"attachment; filename=project-{pid}-{secrets.token_hex(5)}.zip"})

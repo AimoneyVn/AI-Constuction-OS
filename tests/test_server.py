@@ -29,6 +29,61 @@ class Pilot(unittest.TestCase):
         self.data = dict(file=base64.b64encode(sample).decode(), name="Mẫu",
                          contract="Thanh toán theo xác nhận", days=2, start="2026-01-01")
 
+    def test_originals_and_rollback(self):
+        from src import store
+        import hashlib
+        import sqlite3
+        p = self.client.post("/api", json=self.data).json()
+        self.client.post("/api", json=self.data)
+        self.assertEqual(self.client.get("/api/1/files/" + p["boq_sha256"]).content,
+                         base64.b64decode(self.data["file"]))
+        pdf = self.client.get("/api/1/preview").content
+        digest = hashlib.sha256(pdf).hexdigest()
+        event = dict(kind="asbuilt", code="BT01", ref="HC", zone="A", period="v1",
+                     attachment=dict(name="Bản vẽ.pdf", content=base64.b64encode(pdf).decode()))
+        for bad in (dict(code="other"), dict(attachment=dict(name="../a.pdf", content="AAAA")),
+                    dict(attachment=dict(name="a.png", content=event["attachment"]["content"]))):
+            self.assertEqual(self.client.post("/api/1", json=event | bad).status_code, 400)
+        with self.assertRaises(KeyError):
+            store.source(1, digest)
+        result = self.client.post("/api/1", json=event).json()
+        self.assertNotIn("content", result["events"][0]["attachment"])
+        self.assertEqual(result["quality"][0]["versions"][0]["attachment"]["sha256"], digest)
+        self.assertEqual(self.client.get("/api/2/files/" + digest).status_code, 404)
+        self.assertEqual(self.client.get("/api/1/files/" + digest).content, pdf)
+        with sqlite3.connect(os.environ["OS_DB"]) as db, self.assertRaises(sqlite3.IntegrityError):
+            db.execute("DELETE FROM source_files")
+        os.environ["OS_USERS"] = json.dumps({"A": ["viewer", "test", [2]]})
+        self.client.auth = ("A", "test")
+        self.assertEqual(self.client.get("/api/1/files/" + digest).status_code, 404)
+
+    def test_adjustment_audit(self):
+        self.client.post("/api", json=self.data)
+        item = dict(category="advance", amount="-100.25", period="K1", ref="T1", confirmed=False)
+        path = "/api/1/adjustments"
+        self.assertEqual(self.client.post(path, json=item).status_code, 400)
+        item["confirmed"] = True
+        self.assertEqual(self.client.post(path, json=item).json()["settlement"]["balance"], "-100.25")
+        self.assertEqual(self.client.post(path, json=item).status_code, 400)
+        self.assertEqual(len(self.client.get("/api/1/history").json()), 2)
+        with ZipFile(BytesIO(self.client.get("/api/1/zip").content)) as archive:
+            book = load_workbook(BytesIO(archive.read("du-thao.xlsx")))
+            self.assertIn("-100.25", [cell.value for cell in book["totals"][2]])
+            self.assertEqual(book["adjustments"].max_row, 2)
+            book.close()
+
+    def test_ai_does_not_apply_plan(self):
+        p = self.client.post("/api", json=self.data).json()
+        with patch("src.server.analyze_project", side_effect=ValueError("Sai nguồn")):
+            self.assertEqual(self.client.post("/api/1/ai", json={}).status_code, 400)
+        self.assertEqual(len(self.client.get("/api/1/history").json()), 1)
+        draft = dict(sequence=["CT02", "BT01"], model="test")
+        with patch("src.server.analyze_project", return_value=draft):
+            result = self.client.post("/api/1/ai", json={}).json()
+        self.assertEqual(result["ai"], draft)
+        for key in ("events", "finance", "schedule", "contract", "documents"):
+            self.assertEqual(p[key], result[key])
+
     def test_permissions(self):
         password = secrets.token_hex()
         os.environ["OS_USERS"] = json.dumps({"A": ["viewer", password], "B": ["editor", password]})

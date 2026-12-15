@@ -63,7 +63,8 @@ def exercise(page, folder):
     create = page.locator("#create")
     title = "Công trình kiểm thử 01"
     create.locator("[name=name]").fill(title)
-    create.locator("[name=contract]").fill("HĐ mẫu 01\nThanh toán theo đợt.")
+    contract = "Thanh toán theo đợt." if os.getenv("OS_TEST_AI") == "1" else "HĐ mẫu 01\nThanh toán theo đợt."
+    create.locator("[name=contract]").fill(contract)
     create.locator("[name=file]").set_input_files(path)
     create.locator("[name=start]").fill("2026-12-14")
     create.locator("[name=days]").fill("2")
@@ -73,6 +74,18 @@ def exercise(page, folder):
     project = sent.value.json()
     endpoint = f"{URL}/api/{project['id']}"
     expect(page.locator("#projects")).to_contain_text(title)
+    if os.getenv("OS_TEST_AI") == "1":
+        page.get_by_role("button", name="Dự toán", exact=True).click()
+        with page.expect_response(endpoint + "/ai", timeout=140000) as reviewed:
+            page.locator("#analyze").click()
+        assert reviewed.value.ok, reviewed.value.text()
+        draft = reviewed.value.json()
+        assert draft["schedule"] == project["schedule"]
+        assert draft["ai"]["clauses"][0]["quote"] == contract
+        assert sorted(draft["ai"]["sequence"]) == ["BT01", "CT02"]
+        page.locator("#prefill").click()
+        expect(page.locator("#plan")).to_contain_text("Kiểm tra trước")
+        assert page.request.get(endpoint).json()["schedule"] == project["schedule"]
     page.get_by_role("button", name="Tiến độ", exact=True).first.click()
     expect(page.locator("body")).to_contain_text("BT01")
     page.get_by_role("button", name="Ghi nhận", exact=True).first.click()
@@ -108,7 +121,12 @@ def exercise(page, folder):
             assert sent.value.ok, sent.value.text()
             expect(record.locator("[name=ref]")).to_have_value("")
 
+    original = page.request.get(endpoint + "/preview").body()
+    record.locator("[name=attachment]").set_input_files(
+        {"name": "mau.pdf", "mimeType": "application/pdf", "buffer": original})
     submit("material", "VL-01")
+    digest = page.request.get(endpoint).json()["events"][-1]["attachment"]["sha256"]
+    assert page.request.get(endpoint + "/files/" + digest).body() == original
     submit("test", "TN-01")
     submit("request", "YC-01", "0.8")
     submit("acceptance", "NT-01", "0.8")
@@ -126,9 +144,20 @@ def exercise(page, folder):
         assert Decimal(ledger[key]) == Decimal(expected), ledger
     assert ledger["periods"] == {"K1": "0.2", "K2": "0.4"}
     page.get_by_role("button", name="Quyết toán", exact=True).click()
-    summary = page.locator("#view table").first.locator("tbody tr").filter(has_text="BT01")
+    summary = page.locator("#view section").filter(
+        has=page.get_by_role("heading", name="Tổng hợp quyết toán dự thảo", exact=True)
+    ).locator("tbody tr").filter(has_text="BT01")
     for token in ("600000", "K1", "K2"):
         expect(summary).to_contain_text(token)
+    adjustment = page.locator("#adjustments")
+    adjustment.locator("[name=category]").select_option("retention")
+    for field,value in {"period":"K2", "amount":"-500.25", "ref":"DC-01"}.items():
+        adjustment.locator(f"[name={field}]").fill(value)
+    adjustment.locator("[name=confirmed]").check()
+    with page.expect_response(endpoint + "/adjustments") as changed:
+        adjustment.locator("button").click()
+    assert Decimal(changed.value.json()["settlement"]["balance"]) == Decimal("99499.75")
+    expect(page.locator("#view")).to_contain_text("99499.75")
     page.get_by_role("button", name="Chất lượng", exact=True).click()
     for ref in ("HC-01", "YC-01", "TN-01", "VL-01", "NT-01"):
         expect(page.locator("#view")).to_contain_text(ref)
@@ -144,6 +173,7 @@ def exercise(page, folder):
         page.locator("#export").click()
     with ZipFile(download.value.path()) as archive:
         assert archive.testzip() is None
+        assert archive.read("sources/" + digest + ".pdf") == original
         assert {".xlsx", ".docx", ".pdf"} <= {Path(n).suffix for n in archive.namelist()}
     page.set_viewport_size({"width": 390, "height": 844})
     page.reload()
