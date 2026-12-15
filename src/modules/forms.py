@@ -2,13 +2,28 @@
 from decimal import Decimal, InvalidOperation
 
 
+PROJECT_FIELDS = (
+    ("Dự án", "project_name"), ("Công trình", "building"),
+    ("Hạng mục", "section"), ("Nhà thầu", "contractor"), ("Gói công việc", "package"),
+)
+
+
+def project_fields(project):
+    if "name" not in project:
+        return {}
+    return {key: project.get("name" if key == "project_name" else key) or None
+            for _, key in PROJECT_FIELDS}
+
+
 def apply_forms(project):
+    metadata = project_fields(project)
     templates = project.get("templates", {})
     plans = {}
     blank = []
     for item in project["documents"]:
         if item.get("request_ref"):
             continue
+        item.update(metadata)
         kind = "request" if item["document_id"].endswith("-1") else "minutes"
         if kind in templates:
             item["title"] = templates[kind]
