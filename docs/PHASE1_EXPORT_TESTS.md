@@ -15,3 +15,5 @@ DOCX now uses the same staged, fsynced, exclusive hard-link publication strategy
 DOCX rejects empty dossiers and mixed draft/non-draft documents without publishing a file. Regression coverage checks rejection, absence of temporary output, and successful retry with a synthetic draft.
 
 XLSX rejects text exceeding 32767 UTF-16 code units before openpyxl can silently truncate it, including headers and joined lists. This conservative limit also covers supplementary Unicode characters. Tests cover rejection, historical file preservation and exact boundary roundtrip. Oversized data must be corrected or split explicitly by the caller; no automatic truncation.
+
+XLSX writes string headers as literal text, just like string data cells. Regression coverage checks formula-like and error-like headers across all four sheets using synthetic values, preventing unintended formula evaluation or error-cell coercion.
