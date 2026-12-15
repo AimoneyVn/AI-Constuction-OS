@@ -62,6 +62,22 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 <label>Gói công việc<input name="package"></label>
 </div>
 <label>Dự toán Excel (.xlsx) <a href="/demo.xlsx" download>Tải bảng mẫu</a><input name="file" type="file" accept=".xlsx" required></label>
+<details id="columns" style="margin-bottom:16px">
+<summary style="cursor:pointer;color:#006c60;font-weight:600">Tùy chọn nhập Excel</summary>
+<p>Để trống tên trang tính để dùng trang mặc định. Dòng tiêu đề được tính từ 1.</p>
+<div class="grid">
+<label>Tên trang tính<input name="sheet" placeholder="Trang mặc định"></label>
+<label>Dòng tiêu đề<input name="header_row" type="number" min="1" max="1048576" value="1"></label>
+</div>
+<p>Để trống cả năm ô để tự nhận diện cột, hoặc nhập đủ năm số cột khác nhau. Cột A là 1, B là 2, C là 3.</p>
+<div class="grid">
+<label>Mã công việc<input name="map_code" type="number" min="1" max="16384"></label>
+<label>Tên công việc<input name="map_description" type="number" min="1" max="16384"></label>
+<label>Đơn vị<input name="map_unit" type="number" min="1" max="16384"></label>
+<label>Khối lượng<input name="map_quantity" type="number" min="1" max="16384"></label>
+<label>Đơn giá<input name="map_unit_price" type="number" min="1" max="16384"></label>
+</div>
+</details>
 <label>Nội dung hợp đồng<textarea name="contract" required rows="5" placeholder="Dán nguyên văn nội dung hợp đồng giả lập"></textarea></label>
 <div class="grid">
 <label>Ngày khởi công dự kiến<input name="start" type="date" required></label>
@@ -103,7 +119,7 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 'use strict';
 const $=s=>document.querySelector(s), projects=$('#projects'), create=$('#create'), record=$('#record');
 const kinds={execution:'Nhật ký thi công',material:'Vật liệu',test:'Thí nghiệm',request:'Yêu cầu nghiệm thu',acceptance:'Nghiệm thu',asbuilt:'Hoàn công',variation:'Phát sinh',eligibility:'Xác nhận đủ điều kiện thanh toán',payment:'Thanh toán'};
-const labels={gross:'Trước điều chỉnh',adjustments:'Điều chỉnh',net:'Sau điều chỉnh',balance:'Số dư',refs:'Chứng từ',attachment:'Tệp chứng từ',conclusion:'Kết luận',source:'Nguồn',request_ref:'Phiếu yêu cầu',requested_quantity:'KL yêu cầu',request_period:'Kỳ yêu cầu',category:'Nhóm',predecessor:'Công việc trước',reason:'Lý do',actor:'Người nhập',recorded:'Thời điểm',confirmed:'Đã đối chiếu',documents:'Hồ sơ',planned_start:'Bắt đầu',planned_end:'Kết thúc',planned_quantity:'KL dự kiến',document_id:'Mã hồ sơ',title:'Tên hồ sơ',contract_ref:'Mã băm hợp đồng',versions:'Phiên bản',records:'Chi tiết',drafts:'Dự thảo',reviewer:'Người duyệt',accepted_quantity:'KL nghiệm thu',inspection_date:'Ngày nghiệm thu',ceiling:'Giới hạn',allocated:'Đã phân bổ',final_amount:'Giá trị quyết toán',periods:'Các đợt', ...kinds,code:'Mã',boq_code:'Mã BOQ',work:'Công việc',description:'Công việc',unit:'Đơn vị',price:'Đơn giá',quantity:'Khối lượng',unit_price:'Đơn giá',kind:'Loại',zone:'Vị trí',period:'Ngày / đợt',ref:'Chứng từ',notes:'Chi tiết',line:'Dòng',topic:'Chủ đề',quote:'Trích dẫn',planned_date:'Ngày dự kiến',planned_work:'Kế hoạch',actual_work:'Thực hiện',actual_quantity:'KL thực tế',personnel:'Nhân lực',equipment:'Thiết bị',weather:'Thời tiết',evidence_ref:'Bằng chứng',status:'Trạng thái',missing:'Còn thiếu',contract:'Hợp đồng',executed:'Thực hiện',accepted:'Nghiệm thu',eligible:'Đủ điều kiện',paid:'Đã phân bổ',remaining:'Còn lại',amount:'Giá trị'};
+const labels={source_sheet:'Trang tính nguồn',source_row:'Dòng nguồn',gross:'Trước điều chỉnh',adjustments:'Điều chỉnh',net:'Sau điều chỉnh',balance:'Số dư',refs:'Chứng từ',attachment:'Tệp chứng từ',conclusion:'Kết luận',source:'Nguồn',request_ref:'Phiếu yêu cầu',requested_quantity:'KL yêu cầu',request_period:'Kỳ yêu cầu',category:'Nhóm',predecessor:'Công việc trước',reason:'Lý do',actor:'Người nhập',recorded:'Thời điểm',confirmed:'Đã đối chiếu',documents:'Hồ sơ',planned_start:'Bắt đầu',planned_end:'Kết thúc',planned_quantity:'KL dự kiến',document_id:'Mã hồ sơ',title:'Tên hồ sơ',contract_ref:'Mã băm hợp đồng',versions:'Phiên bản',records:'Chi tiết',drafts:'Dự thảo',reviewer:'Người duyệt',accepted_quantity:'KL nghiệm thu',inspection_date:'Ngày nghiệm thu',ceiling:'Giới hạn',allocated:'Đã phân bổ',final_amount:'Giá trị quyết toán',periods:'Các đợt', ...kinds,code:'Mã',boq_code:'Mã BOQ',work:'Công việc',description:'Công việc',unit:'Đơn vị',price:'Đơn giá',quantity:'Khối lượng',unit_price:'Đơn giá',kind:'Loại',zone:'Vị trí',period:'Ngày / đợt',ref:'Chứng từ',notes:'Chi tiết',line:'Dòng',topic:'Chủ đề',quote:'Trích dẫn',planned_date:'Ngày dự kiến',planned_work:'Kế hoạch',actual_work:'Thực hiện',actual_quantity:'KL thực tế',personnel:'Nhân lực',equipment:'Thiết bị',weather:'Thời tiết',evidence_ref:'Bằng chứng',status:'Trạng thái',missing:'Còn thiếu',contract:'Hợp đồng',executed:'Thực hiện',accepted:'Nghiệm thu',eligible:'Đủ điều kiện',paid:'Đã phân bổ',remaining:'Còn lại',amount:'Giá trị'};
 const tabs=['Tổng quan','Dự toán','Tiến độ','Ghi nhận','Chất lượng','Quyết toán'];
 let data,tab=0;
 const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -291,6 +307,23 @@ create.onsubmit=e=>{
  const body=Object.fromEntries(new FormData(create));
  run(async()=>{
  body.days=Number(body.days);
+ if(!body.sheet.trim())delete body.sheet;
+ if(!body.header_row||body.header_row==='1')delete body.header_row;
+ else body.header_row=Number(body.header_row);
+ const mapping={};
+ for(const key of ['code','description','unit','quantity','unit_price']){
+  const field='map_'+key;
+  if(body[field])mapping[key]=Number(body[field]);
+  delete body[field];
+ }
+ const columns=Object.values(mapping);
+ if(columns.length){
+  if(new Set(columns).size!==5){
+   $('#columns').open=true;
+   throw Error('Cần nhập đủ năm số cột khác nhau hoặc để trống cả năm ô.');
+  }
+  body.mapping=mapping;
+ }
  body.file=await encodeFile(body.file);
  const p=await api('',body);
  projects.add(new Option(p.name,p.id));
