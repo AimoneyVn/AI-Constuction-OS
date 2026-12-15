@@ -6,12 +6,15 @@ import subprocess
 import sys
 import time
 from contextlib import contextmanager
+from decimal import Decimal
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import URLError
 from urllib.request import urlopen
 from zipfile import ZipFile
 
+from pypdf import PdfReader
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,6 +88,58 @@ def exercise(page, folder):
         record.locator("button").last.click()
     assert saved.value.ok, saved.value.text()
     assert page.request.get(endpoint).json()["events"][0]["ref"] == "NK-01"
+
+    def submit(kind, ref, quantity="", period="2026-12-15", duplicate=False):
+        record.locator("[name=kind]").select_option(kind)
+        record.locator("[name=code]").select_option("BT01")
+        for field, value in {"zone": "Khu A", "ref": ref, "period": period,
+                             "notes": "Dữ liệu thử nghiệm"}.items():
+            record.locator(f"[name={field}]").fill(value)
+        if quantity:
+            record.locator("[name=quantity]").fill(quantity)
+        if kind in {"acceptance", "eligibility", "payment"}:
+            record.locator("[name=confirmed]").check()
+        with page.expect_response(lambda r: r.url == endpoint and r.request.method == "POST") as sent:
+            record.locator("button[type=submit]").click()
+        if duplicate:
+            assert sent.value.status == 400, sent.value.text()
+            expect(page.locator("#notice")).to_contain_text("trùng")
+        else:
+            assert sent.value.ok, sent.value.text()
+            expect(record.locator("[name=ref]")).to_have_value("")
+
+    submit("material", "VL-01")
+    submit("test", "TN-01")
+    submit("request", "YC-01", "0.8")
+    submit("acceptance", "NT-01", "0.8")
+    submit("eligibility", "DK-01", "0.7")
+    submit("asbuilt", "HC-01", period="V1")
+    submit("payment", "TT-01", "0.2", "K1")
+    submit("payment", "TT-02", "0.4", "K2")
+    submit("payment", "TT-01", "0.1", "K3", duplicate=True)
+
+    persisted = page.request.get(endpoint).json()
+    assert len(persisted["events"]) == 9
+    ledger = next(row for row in persisted["finance"] if row["code"] == "BT01")
+    for key, expected in {"accepted": "0.8", "eligible": "0.7", "allocated": "0.6",
+                          "remaining": "0.1", "amount": "600000"}.items():
+        assert Decimal(ledger[key]) == Decimal(expected), ledger
+    assert ledger["periods"] == {"K1": "0.2", "K2": "0.4"}
+    page.get_by_role("button", name="Quyết toán", exact=True).click()
+    summary = page.locator("#view table").first.locator("tbody tr").filter(has_text="BT01")
+    for token in ("600000", "K1", "K2"):
+        expect(summary).to_contain_text(token)
+    page.get_by_role("button", name="Chất lượng", exact=True).click()
+    for ref in ("HC-01", "YC-01", "TN-01", "VL-01", "NT-01"):
+        expect(page.locator("#view")).to_contain_text(ref)
+    preview = page.get_by_role("link", name="Xem trước PDF")
+    href = preview.evaluate("link => link.href")
+    assert href == endpoint + "/preview"
+    response = page.request.get(href)
+    assert response.ok and response.headers["content-type"] == "application/pdf"
+    pdf = PdfReader(BytesIO(response.body()))
+    assert any("BT01" in sheet.extract_text() for sheet in pdf.pages)
+
     with page.expect_download() as download:
         page.locator("#export").click()
     with ZipFile(download.value.path()) as archive:
