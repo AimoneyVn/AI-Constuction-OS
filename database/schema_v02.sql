@@ -2,7 +2,7 @@ PRAGMA foreign_keys=ON;
 CREATE TABLE project(id TEXT PRIMARY KEY,name TEXT NOT NULL);
 CREATE TABLE location(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES project(id),parent_id TEXT REFERENCES location(id),name TEXT NOT NULL,UNIQUE(project_id,id));
 CREATE TABLE contract(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES project(id),kind TEXT NOT NULL);
-CREATE TABLE boq(id TEXT PRIMARY KEY,contract_id TEXT NOT NULL REFERENCES contract(id),unit TEXT NOT NULL,scale INTEGER NOT NULL CHECK(scale>0),quantity INTEGER NOT NULL CHECK(quantity>=0));
+CREATE TABLE boq(id TEXT PRIMARY KEY,contract_id TEXT NOT NULL REFERENCES contract(id),unit TEXT NOT NULL,scale INTEGER NOT NULL CHECK(typeof(scale)='integer' AND scale>0),quantity INTEGER NOT NULL CHECK(typeof(quantity)='integer' AND quantity>=0));
 CREATE TABLE revision(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES project(id),source_ref TEXT NOT NULL,version TEXT NOT NULL);
 CREATE TABLE package(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES project(id),name TEXT NOT NULL);
 CREATE TABLE batch(id TEXT PRIMARY KEY,package_id TEXT NOT NULL REFERENCES package(id),location_id TEXT NOT NULL REFERENCES location(id),revision_id TEXT NOT NULL REFERENCES revision(id));
@@ -63,3 +63,5 @@ END;
 -- Reject replacement before SQLite conflict resolution, even with recursive_triggers off.
 CREATE TRIGGER event_no_replace BEFORE INSERT ON event WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM event WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable event identity'); END;
 CREATE TRIGGER variation_no_replace BEFORE INSERT ON approved_quantity_variation WHEN EXISTS(SELECT 1 FROM approved_quantity_variation WHERE id=NEW.id OR (boq_id=NEW.boq_id AND change_id=NEW.change_id)) BEGIN SELECT RAISE(ABORT,'immutable variation identity'); END;
+
+CREATE TRIGGER boq_no_replace BEFORE INSERT ON boq WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM boq WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable BOQ identity'); END;
