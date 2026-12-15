@@ -35,6 +35,8 @@ jobs:
       - run: python -m unittest tests.test_alpha tests.test_template_fields tests.test_backup -v
       - run: python -m playwright install chromium
       - run: python tests/browser.py
+      - run: .\tests\windows-smoke.ps1
+        shell: pwsh
   candidate:
     needs: [test, windows]
     if: github.event_name == 'push'

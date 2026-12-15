@@ -1,6 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0" || exit /b 1
+if /i "%~1"=="native" goto native
 docker compose version >nul 2>&1 || goto docker_error
 docker info >nul 2>&1 || goto docker_error
 if not exist ".env" (
@@ -20,4 +21,15 @@ echo Kiem tra quyen ghi thu muc, .env.example va cu phap .env. Xem docs\WINDOWS.
 exit /b 1
 :build_error
 echo Kiem tra ket noi Internet, dung luong Docker va loi build o tren. Chay lai setup.bat.
+exit /b 1
+
+:native
+python -c "import sys; sys.exit(0 if sys.version_info[:2]==(3,12) else 1)" || goto python_error
+if not exist ".venv\Scripts\python.exe" python -m venv .venv
+if errorlevel 1 exit /b 1
+".venv\Scripts\python.exe" -m pip install -r requirements-phase1.txt || exit /b 1
+echo Cai dat xong. Chay start.bat native.
+exit /b 0
+:python_error
+echo Can Python 3.12 trong PATH.
 exit /b 1
