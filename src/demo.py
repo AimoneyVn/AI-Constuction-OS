@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from openpyxl import Workbook
+from docx import Document
 
 
 def example():
@@ -56,7 +57,13 @@ def export(directory):
     directory.mkdir(parents=True, exist_ok=True)
     project, events, adjustments = example()
     payload = dict(project=project, events=events, adjustments=adjustments)
+    contract = Document()
+    for line in project["contract"].splitlines():
+        contract.add_paragraph(line)
+    stream = BytesIO()
+    contract.save(stream)
     files = {"DEMO.xlsx": base64.b64decode(project["file"]),
+             "DEMO.docx": stream.getvalue(),
              "DEMO.json": json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")}
     for name in files:
         if (directory / name).exists():

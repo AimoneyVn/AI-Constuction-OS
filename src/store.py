@@ -134,7 +134,7 @@ def source(pid, digest):
     return row[0]
 
 
-def create(data, raw=None, *, import_key=None):
+def create(data, raw=None, *, import_key=None, contract_raw=None):
     actor = fingerprint = None
     if import_key is not None:
         if not isinstance(import_key, str) or not import_key.strip():
@@ -160,6 +160,7 @@ def create(data, raw=None, *, import_key=None):
         pid = db.execute("""INSERT INTO web_projects(actor,import_key,fingerprint)
                             VALUES (?,?,?)""", (actor, import_key, fingerprint)).lastrowid
         _save_file(db, pid, raw)
+        _save_file(db, pid, contract_raw)
         return _append(db, pid, data)
 
 

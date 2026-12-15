@@ -61,3 +61,8 @@ Khi nhập nghiệm thu, xác nhận đủ điều kiện hoặc thanh toán, ch
 
 ### Nhập Excel 97–2003
 API POST /api nhận cùng trường file base64 cho XLS (BIFF8) và XLSX. Ứng dụng nhận dạng theo nội dung, đọc trang đầu của XLS hoặc trang đang chọn của XLSX nếu không chỉ định tên. Đặt mã có số 0 ở đầu và số cần độ chính xác cao ở định dạng văn bản trước khi nhập. XLS dùng số dấu phẩy động và không thể phục hồi chữ số đã mất trong Excel. Chỉ dùng tệp DEMO không macro. Thư viện xlwt chỉ phục vụ tạo dữ liệu kiểm thử. Dùng node tests/format_vnd.cjs để kiểm tra định dạng tiền.
+
+### Nhập hợp đồng Word
+Trong dự án mới, chọn samples/DEMO.xlsx và samples/DEMO.docx từ gói Alpha. Nhập tên dự án, ngày và thời lượng. Đối chiếu nội dung hiển thị trước khi lưu. Các đoạn trong bảng được đọc theo thứ tự XML. Cần kiểm tra riêng số thứ tự tự động, đầu trang, chân trang, ảnh, chú thích và liên kết giữa các ô. Tệp có dấu sửa đổi hoặc khung chữ cần rà soát thủ công. Nếu chọn **Bỏ tệp, giữ văn bản**, chỉ văn bản được lưu. Với bản quét, nhập tay phần đã kiểm tra.
+
+POST /api/contract/preview nhận JSON với trường content là DOCX mã hóa base64, trả về text để rà soát và chưa ghi dự án. POST /api nhận thêm contract_docx cùng chuỗi base64 nếu lưu bản gốc. Trường contract phải khớp văn bản trích. Tổng yêu cầu JSON tối đa 6.000.000 byte. Tải lại bản gốc ở Dự toán hoặc trong sources của ZIP theo SHA-256. Số dòng trích dẫn tính theo văn bản hiển thị. Hệ thống không xác thực chữ ký.

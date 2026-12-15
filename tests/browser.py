@@ -301,7 +301,14 @@ def exercise_legacy(page):
     page.goto(URL)
     form = page.locator("#create")
     form.locator("[name=name]").fill("DEMO XLS")
-    form.locator("[name=contract]").fill("Nghiệm thu theo khu vực.")
+    contract = Document()
+    contract.add_paragraph("DEMO • Hợp đồng")
+    contract.add_table(rows=1, cols=1).cell(0, 0).text = "Nghiệm thu theo khu vực."
+    original = BytesIO()
+    contract.save(original)
+    form.locator("#docx").set_input_files(
+        {"name": "DEMO.docx", "mimeType": "application/octet-stream", "buffer": original.getvalue()})
+    expect(form.locator("[name=contract]")).to_have_value("DEMO • Hợp đồng\nNghiệm thu theo khu vực.")
     form.locator("[name=start]").fill("2026-12-14")
     form.locator("[name=days]").fill("2")
     form.locator("#columns summary").click()
@@ -330,8 +337,14 @@ def exercise_legacy(page):
     row, = project["rows"]
     assert (row["source_sheet"], row["source_row"], row["code"], row["quantity"]) == ("Dự toán", 3, "001", "1.25")
     digest = hashlib.sha256(raw).hexdigest()
+    contract_hash = hashlib.sha256(original.getvalue()).hexdigest()
+    assert project["contract_source"]["sha256"] == contract_hash
+    assert project["clauses"][0]["line"] == 2
     assert project["boq_sha256"] == digest
     page.get_by_role("button", name="Dự toán", exact=True).click()
+    with page.expect_download() as docx_source:
+        page.get_by_role("link", name="hop-dong.docx", exact=True).click()
+    assert docx_source.value.path().read_bytes() == original.getvalue()
     with page.expect_download() as source:
         page.get_by_role("link", name="boq.xls", exact=True).click()
     assert source.value.path().read_bytes() == raw
@@ -339,6 +352,7 @@ def exercise_legacy(page):
         page.locator("#export").click()
     with ZipFile(download.value.path()) as archive:
         assert archive.read(f"sources/{digest}.xls") == raw
+        assert archive.read(f"sources/{contract_hash}.docx") == original.getvalue()
         assert json.loads(archive.read("project.json")) == project
         assert archive.testzip() is None
 

@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from src.demo import export
+from src.modules.contract import read_docx
 from src.modules.boq_import import read_xlsx
 from src.modules.final_account import summarize
 from src.modules.quality import review
@@ -24,6 +25,8 @@ class DemoTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), raw)
             data = json.loads((Path(tmp) / "DEMO.json").read_text(encoding="utf-8"))
             project = Project(**data["project"])
+            original = (Path(tmp) / "DEMO.docx").read_bytes()
+            self.assertEqual(read_docx(base64.b64encode(original).decode()), (project.contract, original))
             self.assertEqual(base64.b64decode(project.file), raw)
             rows = [dict(code=r["code"], quantity=str(r["quantity"]), price=str(r["unit_price"]))
                     for r in read_xlsx(path, sheet=project.sheet)]

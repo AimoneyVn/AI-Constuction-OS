@@ -37,7 +37,7 @@ def build(folder):
         files = {name: git("show", "HEAD:" + name) for name in sorted(selected)}
         for name in ("setup.bat", "start.bat", "stop.bat"):
             files[name] = files[name].replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-        for name in ("DEMO.json", "DEMO.xlsx"):
+        for name in ("DEMO.json", "DEMO.xlsx", "DEMO.docx"):
             files["samples/" + name] = (Path(tmp) / name).read_bytes()
         manifest = dict(commit=sha, status="Alpha candidate", files={
             k: hashlib.sha256(v).hexdigest() for k, v in files.items()})

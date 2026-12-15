@@ -42,6 +42,8 @@ def _verify(db):
             if data["boq_source"]["sha256"] != data["boq_sha256"]:
                 raise ValueError("Sai tham chiếu BOQ")
             refs.append(data["boq_source"])
+        if "contract_source" in data:
+            refs.append(data["contract_source"])
         for ref in refs:
             key = pid, ref["sha256"]
             if key not in files or files[key] != ref["size"]:

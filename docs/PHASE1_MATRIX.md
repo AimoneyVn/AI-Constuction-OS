@@ -11,7 +11,7 @@ Nguồn đối chiếu là MASTER_SPEC.md v0.1, ROADMAP.md (thứ tự sửa ng�
 | P1.2 | Chặn trùng, sai đơn vị, bảo toàn số Excel | src/modules/boq_import.py | DONE | test_boq_integrity.py, test_inputs.py | — |
 | P1.3 | Nhập lại an toàn, giao dịch nguyên tử | src/store.py | DONE | test_migrations.py, test_alpha.py | — |
 | P2.1 | Nâng cấp SQLite giữ lịch sử và file | src/store.py | DONE | test_migrations.py, test_backup.py | — |
-| P2.2 | Dự án, hợp đồng, nhà thầu, công trình, gói việc | src/server.py | DONE | test_alpha.py, browser.py | — |
+| P2.2 | Dự án, hợp đồng, nhà thầu, công trình, gói việc | src/server.py | DONE | test_alpha.py, test_contract_upload.py, browser.py | — |
 | P2.3 | Phân quyền đọc ghi, giới hạn dự án | src/server.py | DONE | test_server.py | — |
 | P2.4 | Nhật vết, cấu hình, lỗi API và tra cứu | src/server.py | DONE | test_alpha.py, browser.py, test_server.py | — |
 | P3.1 | Trích dẫn hợp đồng, đề xuất mã và thứ tự tách khỏi xác nhận | src/modules/ai_review.py | DONE | test_ai_review.py, browser.py tại 5d13732 | — |

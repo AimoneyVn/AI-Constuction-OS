@@ -25,7 +25,7 @@ from src.modules.evidence import decode
 from src.modules.trace import link
 from src.modules.settlement import settlement
 from src.modules.boq_import import read_xls, read_xlsx
-from src.modules.contract import analyze
+from src.modules.contract import analyze, read_docx
 from src.modules.dossier_docx import export_docx
 from src.modules.dossier_pdf import export_pdf
 from src.modules.dossier_pipeline import build_dossier
@@ -159,7 +159,12 @@ class Checklist(Input):
     required: list[str] = Field(min_length=1)
 
 
+class ContractUpload(Input):
+    content: str
+
+
 class Project(Profile):
+    contract_docx: str | None = None
     sheet: str | None = None
     header_row: int = 1
     mapping: dict[str, int] | None = None
@@ -255,12 +260,27 @@ def projects(request: Request):
     return [p for p in store.listing() if allowed is None or p["id"] in allowed]
 
 
+@app.post("/api/contract/preview")
+def preview_contract(data: ContractUpload, request: Request):
+    if request.state.allowed is not None:
+        return error("Tài khoản giới hạn dự án không thể tạo dự án", 403)
+    text, _ = read_docx(data.content)
+    return {"text": text}
+
+
 @app.post("/api")
 def create(data: Project, request: Request):
     if request.state.allowed is not None:
         return error("Tài khoản giới hạn dự án không thể tạo dự án", 403)
     p, raw = prepare(data, request)
-    return store.create(p, raw, import_key=request.headers.get("idempotency-key"))
+    original = None
+    if data.contract_docx is not None:
+        text, original = read_docx(data.contract_docx)
+        if text != data.contract:
+            raise ValueError("Nội dung hợp đồng không khớp bản DOCX đã chọn")
+        p["contract_source"] = dict(name="hop-dong.docx", size=len(original),
+                                    sha256=hashlib.sha256(original).hexdigest())
+    return store.create(p, raw, contract_raw=original, import_key=request.headers.get("idempotency-key"))
 
 
 def prepare(data, request):
@@ -375,6 +395,9 @@ def sources(p):
     files = {e["attachment"]["sha256"]: e["attachment"] for e in p["events"] if e.get("attachment")}
     if "boq_source" in p:
         files[p["boq_sha256"]] = p["boq_source"]
+    if "contract_source" in p:
+        source = p["contract_source"]
+        files[source["sha256"]] = source
     return files
 
 

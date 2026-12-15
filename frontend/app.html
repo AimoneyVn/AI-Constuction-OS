@@ -86,6 +86,8 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 <label>Đơn giá<input name="map_unit_price" type="number" min="1" max="16384"></label>
 </div>
 </details>
+<label>Nhập hợp đồng Word (tùy chọn)<input type="file" id="docx" accept=".docx"></label><button type="button" id="detachDocx" hidden>Bỏ tệp, giữ văn bản</button>
+<p>Rà lại thân văn bản và từng ô bảng theo thứ tự dòng. Bản trích không giữ bố cục, ảnh, đầu trang, chân trang hay số thứ tự tự động. Để nhập tay, bỏ chọn tệp.</p>
 <label>Nội dung hợp đồng<textarea name="contract" required rows="5" placeholder="Dán nguyên văn nội dung hợp đồng giả lập"></textarea></label>
 <div class="grid">
 <label>Ngày khởi công dự kiến<input name="start" type="date" required></label>
@@ -316,7 +318,7 @@ function render(i){
  $('#history').innerHTML=i===3?table('Lịch sử ghi nhận',events.slice().reverse()):'';
  let html='';
  if(i===0)html=card('Thông tin công trình',[data.building,data.section,data.contractor,data.package].filter(Boolean).map(esc).join(' · ')||esc(data.name))+'<div class="grid">'+[['Công việc',rows],['Mẫu nhật ký',diary],['Lần nghiệm thu',filter('acceptance')],['Ghi nhận thanh toán',filter('payment')]].map(([name,list])=>'<div class="card"><small>'+name+'</small><strong class="stat">'+list.length+'</strong></div>').join('')+'</div>'+gantt(schedule)+table('Ghi nhận gần nhất',events.slice(-5).reverse());
- if(i===1)html=aiPanel(data.ai)+(data.boq_source?card('Dự toán gốc',cell('attachment',data.boq_source)):'')+table('Đề xuất công việc',data.proposals)+table('Dự toán',rows.map(({price,...rest})=>rest))+table('Trích dẫn hợp đồng',clauses)+card('Nội dung hợp đồng','<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(contract)+'</div>');
+ if(i===1)html=aiPanel(data.ai)+(data.contract_source?card('Hợp đồng gốc',cell('attachment',data.contract_source)):'')+(data.boq_source?card('Dự toán gốc',cell('attachment',data.boq_source)):'')+table('Đề xuất công việc',data.proposals)+table('Dự toán',rows.map(({price,...rest})=>rest))+table('Trích dẫn hợp đồng',clauses)+card('Nội dung hợp đồng','<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(contract)+'</div>');
  if(i===2)html=gantt(schedule)+plan(schedule)+table('Nhật ký thực tế',filter('execution'))+table('Mẫu nhật ký theo kế hoạch',diary);
  if(i===4)html=card('Mẫu dự thảo','<form id="templates"><div class="grid"><label>Tiêu đề phiếu<input required maxlength="140" name="request" value="'+esc(data.register[0].documents[0])+'"></label><label>Tiêu đề biên bản<input required maxlength="140" name="minutes" value="'+esc(data.register[0].documents[1])+'"></label></div><button type="submit">Lưu tiêu đề</button> <a target="_blank" rel="noopener" href="/api/'+data.id+'/preview">Xem trước PDF đã lưu ↗</a></form>')+table('Danh mục hồ sơ',data.documents)+qualityTables(quality)+table('Phiên bản hoàn công',filter('asbuilt'))+table('Vật liệu, thí nghiệm và nghiệm thu',filter('material','test','request','acceptance'));
  if(i===5)html=settlementPanel(data)+table('Tổng hợp quyết toán dự thảo',finance)+table('Phát sinh và thanh toán theo đợt',filter('variation','eligibility','payment'));
@@ -415,6 +417,27 @@ function encodeFile(file){
   reader.readAsDataURL(file);
  });
 }
+const docxInput=$('#docx'), contractBox=create.elements.contract;
+$('#detachDocx').onclick=()=>{
+ docxInput.value='';contractBox.readOnly=false;$('#detachDocx').hidden=true;
+ notice('Đã bỏ tệp. Chỉ văn bản được lưu khi tạo dự án.');
+};
+docxInput.onchange=()=>run(async()=>{
+ $('#detachDocx').hidden=true;
+ const file=docxInput.files[0];
+ if(!file){contractBox.readOnly=false;notice('Có thể chỉnh sửa văn bản và lưu không kèm tệp.');return}
+ if(contractBox.value && !confirm('Thay nội dung đang nhập bằng văn bản trích từ Word?')){
+  docxInput.value='';contractBox.readOnly=false;notice('Giữ văn bản hiện tại, không kèm tệp.');return;
+ }
+ docxInput.disabled=true;
+ contractBox.readOnly=true;
+ try{
+  const result=await api('/contract/preview',{content:await encodeFile(file)});
+  contractBox.value=result.text;$('#detachDocx').hidden=false;
+  notice('Đã đọc DOCX. Hãy đối chiếu nội dung bên dưới với bản gốc trước khi tạo dự án.');
+ }catch(err){docxInput.value='';contractBox.readOnly=false;throw err}
+ finally{docxInput.disabled=false}
+});
 create.onsubmit=e=>{
  e.preventDefault();
  const body=Object.fromEntries(new FormData(create));
@@ -437,11 +460,12 @@ create.onsubmit=e=>{
   }
   body.mapping=mapping;
  }
+ if(docxInput.files.length)body.contract_docx=await encodeFile(docxInput.files[0]);
  body.file=await encodeFile(body.file);
  const p=await api('',body,creationKey??=crypto.randomUUID());
  creationKey=undefined;
  projects.add(new Option(p.name,p.id));
- openProject(p);create.reset();notice('Đã tạo dự án.');
+ openProject(p);create.reset();contractBox.readOnly=false;$('#detachDocx').hidden=true;notice('Đã tạo dự án.');
  });
 };
 record.onsubmit=e=>{
