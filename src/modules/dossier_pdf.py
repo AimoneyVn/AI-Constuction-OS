@@ -33,15 +33,19 @@ def _header(canvas, doc):
     canvas.drawRightString(A4[0] - 54, A4[1] - 45, f"Trang {doc.page}")
 
 
+def register_font():
+    if _FONT not in pdfmetrics.getRegisteredFontNames():
+        font = os.getenv("DOSSIER_FONT", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+        pdfmetrics.registerFont(TTFont(_FONT, font))
+
+
 def export_pdf(dossier, path):
     documents = dossier["documents"]
     if not documents or any(item.get("status") != "draft" for item in documents):
         raise ValueError("Expected draft documents")
     buffer = BytesIO()
     with _render_lock:
-        if _FONT not in pdfmetrics.getRegisteredFontNames():
-            font = os.getenv("DOSSIER_FONT", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
-            pdfmetrics.registerFont(TTFont(_FONT, font))
+        register_font()
         heading = ParagraphStyle("title", fontName=_FONT, fontSize=18, leading=24,
                                  textColor="#124854", spaceAfter=20)
         body = ParagraphStyle("field", fontName=_FONT, fontSize=11, leading=17, spaceAfter=8)

@@ -68,6 +68,11 @@ class Pilot(unittest.TestCase):
         self.assertEqual(len(self.client.get("/api/1/history").json()), 2)
         with ZipFile(BytesIO(self.client.get("/api/1/zip").content)) as archive:
             book = load_workbook(BytesIO(archive.read("du-thao.xlsx")))
+            pdf = PdfReader(BytesIO(archive.read("so-cong-trinh.pdf")))
+            word = Document(BytesIO(archive.read("so-cong-trinh.docx")))
+            for text in ("-100.25", "T1", "Quyết toán dự thảo"):
+                self.assertIn(text, " ".join(page.extract_text() for page in pdf.pages))
+                self.assertTrue(any(text in para.text for para in word.paragraphs))
             self.assertIn("-100.25", [cell.value for cell in book["totals"][2]])
             self.assertEqual(book["adjustments"].max_row, 2)
             book.close()

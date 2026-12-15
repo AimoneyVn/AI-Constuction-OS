@@ -25,8 +25,27 @@ Trên hệ điều hành khác, đặt DOSSIER_FONT tới tệp DejaVuSans.ttf. 
 1. Tải mẫu ở [demo.xlsx](http://127.0.0.1:8765/demo.xlsx). Dùng trang tính đang chọn với hàng đầu gồm Mã, Tên công việc, ĐVT, Khối lượng, Đơn giá. Nhập số trực tiếp. Không dùng công thức.
 2. Đặt tên dự án thử, nhập văn bản giả lập “Thanh toán theo đợt. Nghiệm thu theo khu vực.”, chọn Excel, ngày bắt đầu và thời lượng. Xem trích dẫn trong Dự toán. Gợi ý dựa vào từ khóa. Trong Tiến độ, chỉnh thứ tự, thời lượng và kiểm tra Gantt cùng mẫu nhật ký trống.
 3. Trong Ghi nhận, chọn BT01 và cùng một vị trí cho một chuỗi thử. Nhập ngày, mã dòng chứng từ riêng, khối lượng và chi tiết thực tế của bộ dữ liệu thử. Dùng dấu chấm thập phân. Ghi vật liệu, thí nghiệm, phiếu yêu cầu và phiên bản hoàn công nếu có tài liệu tương ứng. Kiểm tra Chất lượng.
-4. Để thử đối chiếu, dùng bộ số liệu giả lập trong tests/test_server.py. Thực hiện 5, nghiệm thu 3, xác nhận đủ điều kiện 2.5, phân bổ 1 và 1.5 trong hai đợt. Chỉ đánh dấu đã kiểm tra khi có xác nhận nguồn tương ứng. Thanh toán vượt 2.5 phải bị từ chối. Quyết toán là giá trị dự thảo trước thuế và giữ lại.
-5. Tải ZIP và mở ba tệp dự thảo cùng project.json. Dùng GET /api/{id}/history để đối chiếu các phiên bản. Không dùng bản thử để ký hoặc chi tiền.
+4. Để thử đối chiếu, dùng bộ số liệu giả lập trong tests/test_server.py. Thực hiện 5, nghiệm thu 3, xác nhận đủ điều kiện 2.5, phân bổ 1 và 1.5 trong hai đợt. Chỉ đánh dấu đã kiểm tra khi có xác nhận nguồn tương ứng. Thanh toán vượt 2.5 phải bị từ chối. Trong Quyết toán, nhập khoản điều chỉnh có chứng từ, dùng dấu âm khi giảm. Không có tỷ lệ thuế hoặc giữ lại mặc định.
+5. Tải ZIP và mở bộ dự thảo, sổ công trình, project.json và các tệp nguồn trong sources. Dùng GET /api/{id}/history để đối chiếu các phiên bản. Không dùng bản thử để ký hoặc chi tiền.
 
 Xem [trạng thái](docs/PROGRESS.md) và [kiến trúc](docs/ARCHITECTURE.md).
 Trong Chất lượng, sửa hai tiêu đề biểu mẫu, lưu và chọn Xem trước PDF. Mỗi phiếu yêu cầu tạo thêm một biên bản dự thảo theo vị trí. Ngày nghiệm thu, kết luận và khối lượng được nghiệm thu vẫn để trống để người có thẩm quyền kiểm tra.
+
+## Nhập Excel và lưu chứng từ
+
+Mở tùy chọn ánh xạ dưới ô Excel, chọn một trang tính bằng tên và dòng tiêu đề. Để nhận diện tự động, bỏ trống cả năm cột. Để ánh xạ thủ công, nhập năm số thứ tự cột khác nhau, bắt đầu từ 1 cho cột A. Sau khi nhập, kiểm tra trang và dòng nguồn trong Dự toán. Giới hạn mỗi lần nhập là 500 mã. Các phiên bản trước khi có chức năng lưu tệp chỉ giữ mã băm của bảng tính.
+
+Trong Ghi nhận, chọn một tệp PDF, PNG hoặc JPEG tối đa 3 MiB nếu có. Dùng cùng mã bản vẽ và thay phiên bản để lưu lần phát hành tiếp theo. Tệp được lưu nguyên byte và kiểm tra SHA-256 khi đọc. Đây là kiểm tra toàn vẹn, chưa xác minh chữ ký hoặc nội dung. ZIP có cả tệp nguồn nên chỉ dùng dữ liệu giả lập. Mỗi khoản điều chỉnh giá trị cần một tham chiếu riêng, đợt, số tiền có dấu và xác nhận đối chiếu bên ngoài. Khoản này không mở rộng khối lượng được phép thanh toán.
+
+## AI cục bộ tùy chọn
+
+Khi chạy bằng Python, cài Ollama chính thức, bật dịch vụ trên 127.0.0.1 cổng 11434 với OLLAMA_NO_CLOUD=1 rồi chạy `ollama pull qwen2.5:1.5b`. Mở Dự toán, chọn Phân tích bằng AI. Kiểm tra dòng trích dẫn, phân loại và trình tự trước khi điền vào biểu mẫu Tiến độ. Chỉ nút cập nhật kế hoạch mới lưu lịch. Dữ liệu gửi cho mô hình gồm văn bản hợp đồng, mã và mô tả BOQ. Nếu dịch vụ không chạy hoặc kết quả không hợp lệ, dự án không thay đổi. Mô hình nhỏ có thể đưa ra lý do sai hoặc bỏ sót điều khoản. Hồ sơ dài có thể vượt cửa sổ ngữ cảnh hoặc thời gian chờ 120 giây.
+
+Với Docker, có thể thêm dịch vụ Ollama dùng chung mạng cục bộ với web.
+
+```sh
+docker compose -f compose.yaml -f compose.ai.yaml up --build -d
+docker compose -f compose.yaml -f compose.ai.yaml exec ollama ollama pull qwen2.5:1.5b
+```
+
+Để thử toàn luồng bằng mô hình thật, chạy Ollama trực tiếp trên máy, để trống cổng 8765 rồi chạy `OS_TEST_AI=1 python tests/browser.py` trong môi trường Python ở trên. CI chạy kiểm thử hợp đồng API mô phỏng phản hồi mô hình và kiểm thử Chromium không cần tải mô hình.

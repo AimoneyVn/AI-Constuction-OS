@@ -66,12 +66,18 @@ def exercise(page, folder):
     contract = "Thanh toán theo đợt." if os.getenv("OS_TEST_AI") == "1" else "HĐ mẫu 01\nThanh toán theo đợt."
     create.locator("[name=contract]").fill(contract)
     create.locator("[name=file]").set_input_files(path)
+    create.locator("#columns summary").click()
+    create.locator("[name=sheet]").fill("Sheet")
+    for i, field in enumerate(("code", "description", "unit", "quantity", "unit_price"), 1):
+        create.locator(f"[name=map_{field}]").fill(str(i))
     create.locator("[name=start]").fill("2026-12-14")
     create.locator("[name=days]").fill("2")
     with page.expect_response(lambda r: r.url == URL + "/api" and r.request.method == "POST") as sent:
         create.locator("button").last.click()
     assert sent.value.ok, sent.value.text()
     project = sent.value.json()
+    assert project["rows"][0]["source_row"] == 2
+    assert project["import_options"]["mapping"]["unit_price"] == 5
     endpoint = f"{URL}/api/{project['id']}"
     expect(page.locator("#projects")).to_contain_text(title)
     if os.getenv("OS_TEST_AI") == "1":

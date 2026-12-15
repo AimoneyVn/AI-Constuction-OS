@@ -30,6 +30,7 @@ from src.modules.final_account import summarize
 from src.modules.forms import apply_forms
 from src.modules.proposals import propose
 from src.modules.quality import review
+from src.modules.project_report import export_report
 
 
 def project_scope(request: Request):
@@ -98,6 +99,9 @@ class Input(BaseModel):
 
 
 class Project(Input):
+    sheet: str | None = None
+    header_row: int = 1
+    mapping: dict[str, int] | None = None
     name: str = Field(min_length=1, max_length=160)
     building: str = ""
     section: str = ""
@@ -194,7 +198,8 @@ def create(data: Project, request: Request):
         with ZipFile(BytesIO(raw)) as archive:
             if sum(f.file_size for f in archive.infolist()) > 16_000_000:
                 raise ValueError("Excel quá lớn")
-        rows = read_xlsx(BytesIO(raw))
+        rows = read_xlsx(BytesIO(raw), sheet=data.sheet, header_row=data.header_row,
+                         mapping=data.mapping, with_source=True)
     except ValueError:
         raise
     except Exception as exc:
@@ -215,6 +220,7 @@ def create(data: Project, request: Request):
              events=[], quality=[], finance=summarize(rows, []), **stamp(request))
     p["adjustments"] = []
     p["settlement"] = settlement(p["finance"], [])
+    p["import_options"] = data.model_dump(include={"sheet", "header_row", "mapping"})
     p["boq_source"] = {"name": "boq.xlsx", "sha256": p["boq_sha256"], "size": len(raw)}
     return store.create(plan_project(p, Plan(start=data.start, sequence=sequence,
                                             durations=dict.fromkeys(sequence, data.days))), raw)
@@ -323,6 +329,10 @@ def download(pid: int):
             path = Path(folder) / f"du-thao.{ext}"
             export(p, path)
             archive.write(path, path.name)
+        export_report(p, Path(folder))
+        for ext in ("docx", "pdf"):
+            report = Path(folder) / f"so-cong-trinh.{ext}"
+            archive.write(report, report.name)
         for digest, metadata in sources(p).items():
             suffix = Path(metadata["name"]).suffix.lower()
             archive.writestr(f"sources/{digest}{suffix}", store.source(pid, digest))

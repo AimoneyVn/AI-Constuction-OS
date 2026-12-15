@@ -10,3 +10,9 @@ Nhánh feature/phase1, [PR nháp số 1](https://github.com/AimoneyVn/AI-Constuc
 - Đã thêm giới hạn ID dự án qua OS_USERS, thông tin công trình, hạng mục, nhà thầu, gói việc và các trường nhật ký thực tế.
 - Kiểm thử mới nhất tại máy phát triển đạt 69/69 và Chromium, gồm kiểm soát danh sách, chi tiết, lịch sử, ZIP, sửa lịch và ghi nhận theo dự án.
 - Đã kiểm tra 70/70 và Chromium sau khi thêm tiêu đề tùy chỉnh, xem trước PDF và biên bản dự thảo riêng từng phiếu. Đổi lịch giữ tham chiếu yêu cầu và không tự điền kết luận. Mẫu mới chỉ cho đổi tiêu đề.
+
+## Checkpoint 15/12/2026 · PR #1
+
+- Nền 90ca731 đạt 70/70. Sau tích hợp đạt 95/95 và OS_TEST_AI=1 python tests/browser.py trên Chromium với Ollama 0.40.22 và qwen2.5:1.5b chạy trực tiếp trên CPU. Mẫu gồm hai công việc và một dòng hợp đồng. Mô hình ban đầu trả thiếu mã và bị từ chối. Đã ràng buộc schema theo mã BOQ và nguồn trích dẫn. Chất lượng lý do kỹ thuật cần người kiểm tra.
+- Đã kiểm tra ánh xạ cột, tệp gốc, nhật ký, hồ sơ chất lượng, nghiệm thu một phần, xác nhận đủ điều kiện, hoàn công, phân bổ hai đợt, chặn chứng từ trùng, khoản giữ lại, đọc lại bản xuất. Đã tiếp nhận cải tiến toàn vẹn DOCX/XLSX từ nhánh fix/phase1-xlsx-integrity. Compose có AI mới kiểm tra cấu hình.
+- Kiểm tra CI của đầu nhánh feature/phase1 khi tiếp tục. Ưu tiên quản trị thành viên, liên kết từng lần nghiệm thu với yêu cầu và bằng chứng, quy trình đính chính không mất lịch sử, hợp nhất sổ v0.2, thử khôi phục từ bản sao và đánh giá bảo mật. Còn thiếu bố cục mẫu tùy chỉnh và kiểm định độc lập. Chưa nghiệm thu V1.0.
