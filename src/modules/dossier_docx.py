@@ -1,8 +1,16 @@
 """Word export for draft inspection documents."""
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+import os
+
+
 def export_docx(dossier, path):
     from docx import Document
+    documents = dossier["documents"]
+    if not documents:
+        raise ValueError("Cannot export an empty draft dossier")
     doc = Document()
-    for index, item in enumerate(dossier["documents"]):
+    for index, item in enumerate(documents):
         if item["status"] != "draft":
             raise ValueError("Only draft documents supported")
         if index:
@@ -21,5 +29,16 @@ def export_docx(dossier, path):
             doc.add_paragraph(f"{label}: {value if value is not None else 'Cần bổ sung'}")
         doc.add_paragraph("Kết quả nghiệm thu: Chưa xác nhận")
         doc.add_paragraph("Đại diện các bên: __________________")
-    with open(path, "xb") as output:
-        doc.save(output)
+    destination = Path(path)
+    staged_path = None
+    try:
+        with NamedTemporaryFile(dir=destination.parent, suffix=".docx.tmp",
+                                delete=False) as staged:
+            staged_path = Path(staged.name)
+            doc.save(staged)
+            staged.flush()
+            os.fsync(staged.fileno())
+        os.link(staged_path, destination)
+    finally:
+        if staged_path is not None:
+            staged_path.unlink(missing_ok=True)
