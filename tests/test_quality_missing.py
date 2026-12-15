@@ -1,0 +1,41 @@
+"""Synthetic regression tests for read-only quality completeness checks."""
+from copy import deepcopy
+from datetime import date
+from decimal import Decimal
+import unittest
+
+from src.modules.dossier_pipeline import build_dossier
+from src.modules.quality_missing import missing_quality_fields, REQUIRED_FIELDS
+
+
+class QualityMissingTests(unittest.TestCase):
+    def test_pipeline_drafts_report_all_missing_fields(self):
+        rows = [dict(code="DEMO-A", description="Bê tông giả lập",
+                     unit="m3", quantity=Decimal("2.5"),
+                     unit_price=Decimal("100"))]
+        docs = build_dossier(rows, "DEMO-CONTRACT", ["DEMO-A"],
+                             date(2026, 1, 1), {"DEMO-A": 1})["documents"]
+        before = deepcopy(docs)
+        issues = missing_quality_fields(docs)
+        self.assertTrue(docs)
+        self.assertEqual(len(issues), len(docs))
+        for doc, issue in zip(docs, issues):
+            self.assertEqual(issue["document_id"], doc["document_id"])
+            self.assertEqual(issue["contract_ref"], "DEMO-CONTRACT")
+            self.assertEqual(issue["boq_code"], "DEMO-A")
+            self.assertEqual(issue["missing_fields"], REQUIRED_FIELDS)
+        self.assertEqual(docs, before)
+
+    def test_zero_is_present_and_blank_is_missing(self):
+        doc = dict(document_id="DEMO-1", contract_ref="DEMO-CONTRACT",
+                   boq_code="DEMO-A", inspection_date=date(2026, 1, 1),
+                   actual_quantity=Decimal("0"), accepted_quantity=Decimal("0"),
+                   evidence_ref="  ", reviewer=None, status="draft")
+        self.assertEqual(missing_quality_fields([doc])[0]["missing_fields"],
+                         ("evidence_ref", "reviewer"))
+        doc.update(evidence_ref="DEMO-EVIDENCE", reviewer="DEMO-REVIEWER")
+        self.assertEqual(missing_quality_fields([doc]), [])
+        self.assertEqual(doc["status"], "draft")
+
+    def test_empty_input(self):
+        self.assertEqual(missing_quality_fields([]), [])
