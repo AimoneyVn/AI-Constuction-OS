@@ -214,6 +214,10 @@ for file in sorted(exports.glob("*.pdf")):
                 }
             )
 assert texts["du-thao"] == texts["xem-truoc"]
+for index in range(1, 7):
+    draft_png = pages / f"du-thao-{index:02d}.png"
+    preview_png = pages / f"xem-truoc-{index:02d}.png"
+    assert draft_png.read_bytes() == preview_png.read_bytes()
 for stem, terms in [
     (
         "du-thao",
@@ -270,13 +274,13 @@ Playwright dùng Chromium {version} ở 1920×1080, hệ số điểm ảnh 1. F
 - exports chứa ZIP gốc và nội dung giải nén gồm hai DOCX, hai PDF, bảng XLSX tổng hợp, XLSX nguồn trong sources và JSON. PDF xem trước được tải riêng từ cùng endpoint với ảnh 10. Kiểm tra CRC của ZIP và SHA-256 của BOQ nguồn đạt.
 - Đã mở lại cả hai DOCX và kiểm tra các cụm từ, số liệu chính với PDF. Bảng events trong XLSX có 16 dòng dữ liệu. Số dư trong totals khớp giao diện và sổ công trình.
 - Giá trị đủ điều kiện 7.500.000 đồng, giữ lại 100.000 đồng, còn 7.400.000 đồng. Hai đợt phân bổ 3.000.000 và 3.750.000 đồng, tổng 6.750.000 đồng. Số dư 650.000 đồng.
-- pages chứa 16 PNG ở 144 dpi gồm 6 trang dự thảo, 4 trang sổ công trình và 6 trang xem trước. Văn bản xem trước khớp từng trang dự thảo. checks.json lưu kết quả theo trang, bảng tính và đợt thanh toán.
+- pages chứa 16 PNG ở 144 dpi gồm 6 trang dự thảo, 4 trang sổ công trình và 6 trang xem trước. Văn bản và ảnh render xem trước khớp từng trang dự thảo. checks.json lưu kết quả theo trang, bảng tính và đợt thanh toán.
 
 ## Nhận xét khi đọc bản DEMO
 
 Không thấy mất dấu tiếng Việt, ký tự thay thế hay dòng chữ bị cắt ở mép PDF. Các trang dùng DejaVu Sans. Không phát hiện dòng chồng nhau theo ngưỡng giao nhau trên 3 điểm ở cả hai chiều. PDF trình bày trường theo dòng, không có khung bảng như Excel. Chuỗi mã băm dài xuống dòng. Số tiền chưa có dấu phân cách hàng nghìn và một số giá trị hiển thị đuôi .0.
 
-Sổ công trình chia mục #5 giữa trang 1 và 2, mục #12 giữa trang 2 và 3. Phần quyết toán bắt đầu cuối trang 3 nhưng số dư nằm trên trang 4. Nên giữ mỗi nhóm thông tin trên cùng trang khi in. Trong giao diện, bảng danh mục hồ sơ rộng nên phải cuộn ngang để đọc hết.
+Sổ công trình chia mục #12 giữa trang 2 và 3. Phần quyết toán bắt đầu cuối trang 3 nhưng số dư nằm trên trang 4. Nên giữ mỗi nhóm thông tin trên cùng trang khi in. Trong giao diện, bảng danh mục hồ sơ rộng nên phải cuộn ngang để đọc hết.
 
 Dữ liệu do chức năng DEMO cung cấp. Một số trường còn ghi “Cần bổ sung” hoặc “Chưa xác nhận”. Không thực hiện phê duyệt hay ký. Kết quả chỉ bao phủ bộ DEMO trên Chromium máy tính, chưa xác minh bản in giấy, bố cục Word trong Office hoặc các bộ dữ liệu khác.
 """,
