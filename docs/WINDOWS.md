@@ -1,8 +1,31 @@
 # Chạy bản thử trên Windows
 
-Chỉ dùng dữ liệu giả lập trên máy cá nhân. Cấu hình Compose được kiểm tra trên Linux. Chưa chạy các tệp BAT trên Windows.
+Chỉ dùng dữ liệu giả lập trên máy cá nhân. Chế độ native đã chạy trên Windows CI. Chế độ Docker Compose được kiểm tra trên Linux. Không chạy cả hai cùng lúc vì cùng cổng và dùng hai kho dữ liệu riêng.
 
-## Cài và chạy
+## Python trực tiếp trên Windows
+
+Cài Python 3.12 và chọn thêm Python vào PATH. Giải nén toàn bộ gói vào thư mục riêng có quyền ghi, dùng NTFS. Trong Command Prompt tại thư mục chứa các tệp BAT, chạy lần lượt.
+
+```bat
+setup.bat native
+start.bat native
+```
+
+Giữ cửa sổ này mở, truy cập http://127.0.0.1:8765 và chọn **Tạo dự án mẫu**. Trong một cửa sổ Command Prompt thứ hai tại cùng thư mục chạy `stop.bat native`. Chờ lệnh kết thúc trước khi khởi động lại. Nếu máy đã tắt đột ngột, kiểm tra tiến trình và cổng trước khi đổi tên tệp đánh dấu `private_data/native.running` còn sót. Không đổi tên cơ sở dữ liệu đang mở.
+
+Ứng dụng dùng `private_data/site.db`, phông Arial hệ thống và biến môi trường hiện hành. Chế độ native không đọc .env. Muốn giới hạn truy cập, cấu hình OS_USERS trong môi trường Windows trước khi chạy. Dùng tệp đích mới cho mỗi lần sao lưu hoặc phục hồi.
+
+```bat
+mkdir "%USERPROFILE%\ConstructionBackups"
+.venv\Scripts\python.exe -m src.backup backup private_data\site.db "%USERPROFILE%\ConstructionBackups\demo-01.db"
+.venv\Scripts\python.exe -m src.backup restore "%USERPROFILE%\ConstructionBackups\demo-01.db" private_data\restored-01.db
+set "OS_DB=%CD%\private_data\restored-01.db"
+start.bat native
+```
+
+Kiểm tra tên, phiên bản và tệp nguồn. Sau khi dừng, dùng `set "OS_DB="` để quay lại kho mặc định. Không chép đè tệp gốc.
+
+## Docker Desktop
 
 1. Cài Docker Desktop có Compose v2, chọn Linux containers và đợi Docker báo sẵn sàng. Cần Internet khi tải ảnh và thư viện. Dùng Windows PowerShell 5.1 có sẵn và mở Command Prompt tại thư mục chứa `compose.yaml`.
 2. Chạy `setup.bat`. Lệnh tạo `.env` từ `.env.example` nếu chưa có, kiểm tra cấu hình và xây dựng ảnh. Chạy lại sau khi cập nhật mã. Không đổi tên thư mục dự án vì Compose mặc định đặt tên volume theo thư mục.
@@ -28,5 +51,5 @@ Lệnh thứ hai phục hồi sang tệp mới trong thư mục sao lưu. Ứng 
 ## Chẩn đoán
 
 - Nếu cổng bị chiếm, chạy `netstat -ano | findstr :8765` để xác định tiến trình và đóng ứng dụng đang dùng cổng nếu phù hợp.
-- Nếu ứng dụng chưa sẵn sàng, chạy `docker compose -f compose.yaml ps` và `docker compose -f compose.yaml logs --tail 50 web`. Kiểm tra JSON trong `.env` nếu máy chủ trả lỗi 500.
+- Nếu ứng dụng chưa sẵn sàng, chạy `docker compose -f compose.yaml ps` và `docker compose -f compose.yaml logs --tail 50 web`. Kiểm tra JSON trong `.env` nếu máy chủ trả lỗi 503.
 - Nếu build lỗi TLS, kiểm tra cấu hình proxy và chứng chỉ của Docker Desktop với quản trị viên. Giữ xác minh TLS bật.

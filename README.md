@@ -1,5 +1,9 @@
 # AI Construction OS VN
-Public prototype. Synthetic data only. See docs/MASTER_SPEC.md and docs/ROADMAP.md. Run `python -m unittest discover -s tests`. Module scaffolds are not production features.
+Ứng viên Alpha chạy cục bộ với dữ liệu giả lập. [Hướng dẫn Windows](docs/WINDOWS.md) · [Giới hạn và hướng dẫn kiểm tra](docs/RELEASE_NOTES_ALPHA.md) · [Ma trận bằng chứng](docs/PHASE1_MATRIX.md).
+
+**Dùng thử nhanh trên Windows** với Python 3.12. Mở Command Prompt trong thư mục đã giải nén, chạy `setup.bat native` rồi `start.bat native`. Mở http://127.0.0.1:8765 và chọn **Tạo dự án mẫu**. Dùng cửa sổ thứ hai để chạy `stop.bat native`. Hệ thống lưu tại private_data/site.db. Chỉ dùng trên máy riêng.
+
+DEMO có hai vị trí, nghiệm thu từng phần, hai lần thanh toán, hai phiên bản bản vẽ mỗi vị trí và khoản giữ lại. Số dư dự thảo là 650.000 VND. Các cờ xác nhận mô phỏng dữ liệu lịch sử giả lập. Không sử dụng như bằng chứng. Bản đóng gói có samples/DEMO.xlsx và samples/DEMO.json. Từ mã nguồn có thể tạo chúng bằng `python -m src.demo samples`.
 
 ## Chạy bản thử giai đoạn 1
 
@@ -18,7 +22,7 @@ python tests/browser.py
 python -m src.server
 ```
 
-Trên hệ điều hành khác, đặt DOSSIER_FONT tới tệp DejaVuSans.ttf. OS_DB mặc định là site.db. Mặc định một người dùng cục bộ có quyền nhập liệu. Có thể cấp OS_USERS qua môi trường của tiến trình Python dưới dạng đối tượng JSON ánh xạ tên tài khoản tới mảng gồm vai trò editor hoặc viewer và mật khẩu riêng. Không đưa bí mật vào Git. Compose chuyển tiếp OS_USERS từ máy chủ. Phần tử thứ ba tùy chọn của mảng là danh sách ID dự án dạng số. Khi có danh sách, tài khoản chỉ truy cập các dự án được liệt kê và không thể tạo dự án. Khi bỏ phần tử này, quyền áp dụng cho mọi dự án. Basic Auth chỉ phù hợp với bản thử cục bộ.
+Bộ kiểm thử đầy đủ cần Docker CLI với Compose v2 để kiểm tra cấu hình. Trên hệ điều hành khác, đặt DOSSIER_FONT tới tệp DejaVuSans.ttf. OS_DB mặc định là site.db. Mặc định một người dùng cục bộ có quyền nhập liệu. Có thể cấp OS_USERS qua môi trường của tiến trình Python dưới dạng đối tượng JSON ánh xạ tên tài khoản tới mảng gồm vai trò editor hoặc viewer và mật khẩu riêng. Không đưa bí mật vào Git. Compose chuyển tiếp OS_USERS từ máy chủ. Phần tử thứ ba tùy chọn của mảng là danh sách ID dự án dạng số. Khi có danh sách, tài khoản chỉ truy cập các dự án được liệt kê và không thể tạo dự án. Khi bỏ phần tử này, quyền áp dụng cho mọi dự án. Basic Auth chỉ phù hợp với bản thử cục bộ.
 
 ## Thử một vòng nghiệp vụ
 

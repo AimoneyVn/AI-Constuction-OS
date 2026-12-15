@@ -1,3 +1,5 @@
+Trạng thái hiện tại theo [ma trận kiểm chứng](PHASE1_MATRIX.md). Bảng dưới đây là mốc trước đợt tích hợp Alpha.
+
 # Bảng công việc giai đoạn 1
 
 | Vai trò | Kết quả đã kiểm tra | Việc còn lại |

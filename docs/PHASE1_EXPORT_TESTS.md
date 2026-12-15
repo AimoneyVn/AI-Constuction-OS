@@ -1,3 +1,5 @@
+Các bước đọc lại nội dung Word, Excel và PDF của phiên bản Alpha được thực hiện trong tests/browser.py, tests/test_alpha.py và tests/test_template_fields.py.
+
 # Phase 1 export tests
 
 Install with `python -m pip install -r requirements-phase1.txt`.

@@ -1,5 +1,7 @@
 """Run with python tests/browser.py after installing Playwright and Chromium."""
 import json
+import secrets
+import base64
 import os
 import shutil
 import socket
@@ -12,7 +14,7 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 from docx import Document
@@ -25,18 +27,23 @@ URL = "http://127.0.0.1:8765"
 
 
 @contextmanager
-def server(folder, *, fresh=True):
+def server(folder, *, fresh=True, password=None):
     with socket.socket() as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind(("127.0.0.1", 8765))
     env = dict(os.environ, OS_USERS="{}", OS_HOST="127.0.0.1", OS_DB=str(folder / "browser.db"))
+    probe_request = Request(URL + "/api")
+    if password:
+        env["OS_USERS"] = json.dumps({"reader": ["viewer", password, [1]]})
+        auth = base64.b64encode(f"reader:{password}".encode()).decode()
+        probe_request.add_header("Authorization", "Basic " + auth)
     process = subprocess.Popen([sys.executable, "-m", "src.server"], cwd=ROOT, env=env)
     try:
         for _ in range(100):
             if process.poll() is not None:
                 raise RuntimeError("Server exited during startup")
             try:
-                with urlopen(URL + "/api", timeout=1) as response:
+                with urlopen(probe_request, timeout=1) as response:
                     if fresh and response.read().strip() != b"[]":
                         raise RuntimeError("Expected an empty test database")
                 break
@@ -272,6 +279,20 @@ def verify_restart(page, folder, snapshot, original):
     assert not errors, errors
 
 
+def verify_reader(page, snapshot):
+    page.goto(URL)
+    expect(page.locator("#actor")).to_contain_text("Chỉ xem")
+    expect(page.locator("#title")).to_have_text(snapshot["name"])
+    expect(page.locator("#new")).to_be_hidden()
+    expect(page.locator("#projects option")).to_have_count(2)
+    for label in ("Tổng quan", "Dự toán", "Tiến độ", "Ghi nhận", "Chất lượng", "Quyết toán"):
+        page.get_by_role("button", name=label, exact=True).click()
+        expect(page.locator("#view form")).to_have_count(0)
+        expect(page.locator("#record")).to_be_hidden()
+    assert page.request.get(URL + "/api/2/revisions").status == 404
+    assert page.request.post(URL + "/api/demo", data={}).status == 403
+
+
 if __name__ == "__main__":
     with TemporaryDirectory() as tmp, sync_playwright() as playwright:
         chromium = os.getenv("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or shutil.which("chromium")
@@ -284,6 +305,10 @@ if __name__ == "__main__":
                 page.close()
             with server(folder, fresh=False):
                 verify_restart(browser.new_page(), folder, snapshot, original)
+            password = secrets.token_hex()
+            with server(folder, fresh=False, password=password):
+                reader = browser.new_page(http_credentials={"username":"reader", "password":password})
+                verify_reader(reader, snapshot)
         finally:
             browser.close()
     print("Browser pilot passed")
