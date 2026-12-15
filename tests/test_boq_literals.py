@@ -50,3 +50,17 @@ class BOQLiteralTests(unittest.TestCase):
             self.assertEqual(rows[0]["description"], "Bê tông giả lập")
             self.assertEqual(str(rows[0]["quantity"]), "2.5")
             self.assertEqual(rows[0]["unit_price"], 0)
+
+    def test_reject_boolean_cells(self):
+        for column in range(1, 6):
+            with self.subTest(column=column), TemporaryDirectory() as folder:
+                path = Path(folder) / "demo.xlsx"
+                book = Workbook()
+                sheet = book.active
+                sheet.append(["code", "description", "unit", "quantity", "unit_price"])
+                sheet.append(["DEMO", "Synthetic", "m2", 1, 10])
+                sheet.cell(2, column, True)
+                book.save(path)
+                book.close()
+                with self.assertRaisesRegex(ValueError, "Invalid boolean"):
+                    read_xlsx(path)
