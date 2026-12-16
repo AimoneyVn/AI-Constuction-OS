@@ -144,3 +144,33 @@ class DataTests(unittest.TestCase):
                     self.db.execute(f'INSERT OR REPLACE INTO {table} VALUES({placeholders})', values)
                 self.assertEqual(self.db.execute(f'SELECT * FROM {table}').fetchall(), before)
         self.assertEqual(self.db.execute('PRAGMA foreign_key_check').fetchall(), [])
+
+    def test_project_and_hidden_work_identity(self):
+        self.db.execute('PRAGMA recursive_triggers=OFF')
+        self.db.executescript("""
+        INSERT INTO project VALUES('other','synthetic');
+        INSERT INTO scope VALUES('s2','x','b','second');
+        INSERT INTO hidden_work VALUES('h','s','synthetic',NULL);
+        INSERT INTO change_request VALUES('v','p','synthetic','pending');
+        """)
+        for statement in (
+            "INSERT OR REPLACE INTO project VALUES('p','changed')",
+            "INSERT INTO project VALUES(NULL,'synthetic')",
+            "UPDATE project SET id='new' WHERE id='other'",
+            "INSERT OR REPLACE INTO hidden_work VALUES('h','s2','changed',NULL)",
+            "INSERT INTO hidden_work VALUES(NULL,'s','synthetic',NULL)",
+            "UPDATE hidden_work SET scope_id='s2' WHERE id='h'",
+            "UPDATE hidden_work SET id='new' WHERE id='h'",
+            "UPDATE change_request SET project_id='other' WHERE id='v'",
+            "UPDATE change_request SET id='new' WHERE id='v'",
+        ):
+            with self.subTest(statement=statement):
+                with self.assertRaisesRegex(sqlite3.IntegrityError, 'immutable'):
+                    self.db.execute(statement)
+        self.assertEqual(self.db.execute("SELECT name FROM project WHERE id='p'").fetchone(), ('demo',))
+        self.assertEqual(self.db.execute("SELECT scope_id,evidence_ref FROM hidden_work WHERE id='h'").fetchone(), ('s','synthetic'))
+        self.assertEqual(self.db.execute("SELECT project_id FROM change_request WHERE id='v'").fetchone(), ('p',))
+        self.db.execute("UPDATE project SET name='renamed' WHERE id='p'")
+        self.db.execute("UPDATE hidden_work SET evidence_ref='synthetic2' WHERE id='h'")
+        self.db.execute("UPDATE change_request SET description='updated' WHERE id='v'")
+        self.assertEqual(self.db.execute('PRAGMA foreign_key_check').fetchall(), [])
