@@ -66,6 +66,8 @@ def build(out):
                 (folder / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, folder / name)
         subprocess.run([sys.executable, "-m", "src.demo", str(folder / "samples")], cwd=ROOT, check=True)
+        subprocess.run([sys.executable, "-m", "src.demo100", str(folder / "samples" / "DEMO-100")],
+                       cwd=ROOT, check=True)
         shutil.copyfile(HERE / "HUONG-DAN.txt", folder / "HUONG-DAN.txt")
         (folder / "version.txt").write_text(commit, encoding="ascii")
         with ZipFile(dest, "x", ZIP_DEFLATED) as bundle:

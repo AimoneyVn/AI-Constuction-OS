@@ -68,3 +68,11 @@ API POST /api nhận cùng trường file base64 cho XLS (BIFF8) và XLSX. Ứng
 Trong dự án mới, chọn samples/DEMO.xlsx và samples/DEMO.docx từ gói Alpha. Nhập tên dự án, ngày và thời lượng. Đối chiếu nội dung hiển thị trước khi lưu. Các đoạn trong bảng được đọc theo thứ tự XML. Cần kiểm tra riêng số thứ tự tự động, đầu trang, chân trang, ảnh, chú thích và liên kết giữa các ô. Tệp có dấu sửa đổi hoặc khung chữ cần rà soát thủ công. Nếu chọn **Bỏ tệp, giữ văn bản**, chỉ văn bản được lưu. Với bản quét, nhập tay phần đã kiểm tra.
 
 POST /api/contract/preview nhận JSON với trường content là DOCX mã hóa base64, trả về text để rà soát và chưa ghi dự án. POST /api nhận thêm contract_docx cùng chuỗi base64 nếu lưu bản gốc. Trường contract phải khớp văn bản trích. Tổng yêu cầu JSON tối đa 6.000.000 byte. Tải lại bản gốc ở Dự toán hoặc trong sources của ZIP theo SHA-256. Số dòng trích dẫn tính theo văn bản hiển thị. Hệ thống không xác thực chữ ký.
+
+### Kiểm thử 100 công việc và in A4
+
+Trong bản ngoại tuyến dùng samples/DEMO-100. Từ mã nguồn, chạy `python -m src.demo100 Mau100` để tạo BOQ-100.xlsx và Hop-dong.docx. Chọn dự án mới, nhập hai tệp, ngày 04/01/2027, mỗi việc 1 ngày. Thời lượng này chỉ dùng thử. Không ghi nhận thực tế từ tiến độ.
+
+Chọn **Tải hồ sơ ZIP**. Dùng ba trang đầu của du-thao.xlsx để lọc mã. Thư mục in-a4 có danh mục và tiến độ khổ ngang, nhật ký khổ dọc. Biểu đồ có trục thời gian riêng theo nhóm 20 công việc. du-thao.pdf có dấu trang theo mã hồ sơ. Tệp Word cho phép biên tập. Kiểm tra căn cứ, ngày, phạm vi, khối lượng và người có thẩm quyền trước khi hoàn thiện hồ sơ.
+
+Chạy `python -m tests.pilot100 KiemTra100` sau khi cài Playwright và Chromium. Dùng thư mục đích mới. Kịch bản kiểm chứng tạo thêm Tra-cuu-100.pdf cho bộ mẫu này. Trong danh mục nhấp mã BOQ để xem tiến độ, tên việc để xem nhật ký, mã phiếu hoặc biên bản để mở biểu mẫu. Bấm đầu trang biểu mẫu để quay lại danh mục.

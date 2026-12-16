@@ -30,6 +30,7 @@ from src.modules.dossier_docx import export_docx
 from src.modules.dossier_pdf import export_pdf
 from src.modules.dossier_pipeline import build_dossier
 from src.modules.dossier_xlsx import export_xlsx
+from src.modules.print_plan import plan_pdfs
 from src.modules.final_account import summarize
 from src.modules.forms import apply_forms
 from src.modules.proposals import propose
@@ -489,6 +490,9 @@ def download(pid: int, revision: int | None = None):
             path = Path(folder) / f"du-thao.{ext}"
             export(p, path)
             archive.write(path, path.name)
+        if p.get("register") and p.get("diary") and p.get("rows"):
+            for name, content in plan_pdfs(p):
+                archive.writestr("in-a4/" + name, content)
         export_report(p, Path(folder))
         for ext in ("docx", "pdf"):
             report = Path(folder) / f"so-cong-trinh.{ext}"

@@ -10,3 +10,6 @@ AI Construction OS VN • Alpha ngoại tuyến • Windows 10/11 x64
 Khi chạy không cần Wi-Fi. Trình duyệt chỉ liên lạc với ứng dụng trên chính máy này. Có thể dùng gợi ý theo quy tắc. Phần phân tích nâng cao bằng Ollama chỉ hoạt động nếu máy đã có Ollama và mô hình qwen2.5:1.5b cục bộ. Gói không kèm mô hình.
 
 Nếu báo cổng 8765 đang bận, đóng phiên cũ trước. Nếu tệp native.running còn sau khi tắt đột ngột, khởi động lại Windows, kiểm tra không còn ứng dụng chạy rồi đổi tên riêng tệp private_data\native.running. Giữ nguyên site.db và các tệp dữ liệu.
+
+Bài thử 100 công việc
+Tạo dự án mới, chọn samples\DEMO-100\BOQ-100.xlsx và Hop-dong.docx trong cùng thư mục. Chọn 04/01/2027 và 1 ngày cho mỗi công việc để tái lập bài thử. Tải hồ sơ ZIP. Thư mục in-a4 chứa danh mục, biểu đồ Gantt và 100 tờ nhật ký. du-thao.pdf gồm phiếu và biên bản xen kẽ. Các ngày chỉ dùng để thử quy trình.

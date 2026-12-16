@@ -34,3 +34,9 @@ Nhánh feature/phase1, [PR nháp số 1](https://github.com/AimoneyVn/AI-Constuc
 ## Windows ngoại tuyến
 
 Workflow Windows Offline dựng gói độc lập từ Python 3.12.10 nhúng x64 và các wheel trong scripts/offline/windows.txt. Chỉ máy đóng gói cần mạng. Chạy python scripts/offline/build.py dist sau khi cài pip 26.2.2 và requirements-phase1.txt. Xem scripts/offline/HUONG-DAN.txt. Kiểm tra kết quả job package của đúng SHA trước khi dùng. Bài thử tests/offline_windows.py chạy EXE hai lần, giới hạn PATH, chặn yêu cầu ngoài máy từ trang web và kiểm tra tệp gốc. Chưa gồm mô hình AI, chữ ký mã hay nghiệm thu thực địa.
+
+## Kiểm tra 100 công việc — sau 46aa5d0
+
+- python -m tests.pilot100 nhập XLSX và DOCX bằng Chromium, tải ZIP và đối chiếu SQLite qua API sau khi khởi động lại. Đã đối chiếu 100 mã, dòng nguồn, lượng, giá, 200 hồ sơ dự thảo và 100 ngày trống dữ liệu thực tế. Tổng giá trị BOQ giả lập 3.272.269.500 VND.
+- Đã render và đo khung chữ PDF 310 trang của bộ tra cứu. Gồm 5 trang danh mục, 5 trang tiến độ, 200 trang phiếu và biên bản, 100 trang nhật ký. Không thấy khung chữ vượt trang hoặc chồng nhau trên 3 điểm mỗi chiều. Chưa kiểm chứng máy in hoặc phân trang Microsoft Word. Chỉ dùng thử, không có phê duyệt.
+- Hướng dẫn trong README. Kịch bản CI tạo riêng PDF liên kết theo bố cục cố định DEMO-100. Dự án thông thường nhận Excel, biểu mẫu, các PDF in-a4 trong ZIP ứng dụng. Bước tiếp theo kiểm tra biểu mẫu với tài liệu nghiệp vụ và bản in thật.

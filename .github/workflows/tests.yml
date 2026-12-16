@@ -17,6 +17,12 @@ jobs:
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps chromium
       - run: python tests/browser.py
+      - run: python -m tests.pilot100 pilot100
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DEMO-100
+          path: pilot100/
+          if-no-files-found: error
       - run: python -m pip install ruff mypy
       - run: python -m ruff check src scripts tests --select E9,F63,F7,F82
       - run: python -m mypy --ignore-missing-imports --check-untyped-defs src scripts
