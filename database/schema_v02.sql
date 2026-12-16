@@ -20,7 +20,7 @@ CREATE TRIGGER event_no_delete BEFORE DELETE ON event BEGIN SELECT RAISE(ABORT,'
 CREATE TABLE change_request(id TEXT PRIMARY KEY NOT NULL CHECK(typeof(id)='text' AND length(trim(id,char(9,10,11,12,13,32,160)))>0 AND instr(id,char(0))=0),project_id TEXT NOT NULL REFERENCES project(id),description TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected'))) WITHOUT ROWID;
 CREATE TABLE interface(id TEXT PRIMARY KEY NOT NULL CHECK(typeof(id)='text' AND length(trim(id,char(9,10,11,12,13,32,160)))>0 AND instr(id,char(0))=0),project_id TEXT NOT NULL REFERENCES project(id),description TEXT NOT NULL,approval_ref TEXT) WITHOUT ROWID;
 CREATE TABLE interface_batch(interface_id TEXT NOT NULL REFERENCES interface(id),batch_id TEXT NOT NULL REFERENCES batch(id),PRIMARY KEY(interface_id,batch_id)) WITHOUT ROWID;
-CREATE TABLE hidden_work(id TEXT PRIMARY KEY NOT NULL CHECK(typeof(id)='text' AND length(trim(id,char(9,10,11,12,13,32,160)))>0 AND instr(id,char(0))=0),scope_id TEXT NOT NULL REFERENCES scope(id),evidence_ref TEXT NOT NULL CHECK(typeof(evidence_ref)='text' AND length(trim(evidence_ref,char(9,10,11,12,13,32,160)))>0 AND instr(evidence_ref,char(0))=0),review_ref TEXT) WITHOUT ROWID;
+CREATE TABLE hidden_work(id TEXT PRIMARY KEY NOT NULL CHECK(typeof(id)='text' AND length(trim(id,char(9,10,11,12,13,32,160)))>0 AND instr(id,char(0))=0),scope_id TEXT NOT NULL REFERENCES scope(id),evidence_ref TEXT NOT NULL CHECK(typeof(evidence_ref)='text' AND length(trim(evidence_ref,char(9,10,11,12,13,32,160)))>0 AND instr(evidence_ref,char(0))=0),review_ref TEXT CHECK(review_ref IS NULL OR (typeof(review_ref)='text' AND length(trim(review_ref,char(9,10,11,12,13,32,160)))>0 AND instr(review_ref,char(0))=0))) WITHOUT ROWID;
 
 -- V0.2 project boundary guards. Ownership links are immutable in this prototype.
 CREATE TRIGGER location_project_insert BEFORE INSERT ON location WHEN NEW.parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM location WHERE id=NEW.parent_id AND project_id=NEW.project_id) BEGIN SELECT RAISE(ABORT,'cross-project or missing link'); END;
@@ -109,3 +109,12 @@ BEGIN SELECT RAISE(ABORT,'immutable ownership link'); END;
 CREATE TRIGGER change_request_ownership_update BEFORE UPDATE ON change_request
 WHEN NEW.id IS NOT OLD.id OR NEW.project_id IS NOT OLD.project_id
 BEGIN SELECT RAISE(ABORT,'immutable ownership link'); END;
+
+-- Reviewed evidence belongs to the original scope. Corrections require a new record.
+CREATE TRIGGER hidden_work_review_lock BEFORE UPDATE ON hidden_work
+WHEN OLD.review_ref IS NOT NULL
+ AND (NEW.evidence_ref IS NOT OLD.evidence_ref OR NEW.review_ref IS NOT OLD.review_ref)
+BEGIN SELECT RAISE(ABORT,'immutable reviewed evidence'); END;
+CREATE TRIGGER hidden_work_review_delete BEFORE DELETE ON hidden_work
+WHEN OLD.review_ref IS NOT NULL
+BEGIN SELECT RAISE(ABORT,'immutable reviewed evidence'); END;
