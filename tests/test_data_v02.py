@@ -116,3 +116,31 @@ class DataTests(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT scale,quantity FROM boq WHERE id='b'").fetchone(), (1000,100))
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("INSERT INTO boq VALUES(NULL,'c','m3',1000,100)")
+
+    def test_replace_ownership_rejected(self):
+        self.db.execute('PRAGMA recursive_triggers=OFF')
+        self.db.executescript("""
+        INSERT INTO project VALUES('other','synthetic');
+        INSERT INTO interface VALUES('i','p','synthetic',NULL);
+        INSERT INTO interface_batch VALUES('i','x');
+        INSERT INTO change_request VALUES('v','p','synthetic','approved');
+        INSERT INTO approved_quantity_variation VALUES('v1','b','v',30,'synthetic');
+        """)
+        self.add('e','executed',100)
+        for table, values in (
+            ('location', ('l','other',None,'B')),
+            ('contract', ('c','other','unit_price')),
+            ('revision', ('r','other','synthetic','1')),
+            ('package', ('w','other','synthetic')),
+            ('batch', ('x','w','l','r')),
+            ('scope', ('s','x','b','changed')),
+            ('interface', ('i','other','synthetic',None)),
+            ('change_request', ('v','p','synthetic','pending')),
+        ):
+            with self.subTest(table=table):
+                before = self.db.execute(f'SELECT * FROM {table}').fetchall()
+                placeholders = ','.join('?' for _ in values)
+                with self.assertRaisesRegex(sqlite3.IntegrityError, 'immutable'):
+                    self.db.execute(f'INSERT OR REPLACE INTO {table} VALUES({placeholders})', values)
+                self.assertEqual(self.db.execute(f'SELECT * FROM {table}').fetchall(), before)
+        self.assertEqual(self.db.execute('PRAGMA foreign_key_check').fetchall(), [])
