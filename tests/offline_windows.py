@@ -44,6 +44,16 @@ def exercise():
         assert result.value.ok, result.value.text()
         snapshot = result.value.json()
         assert len(snapshot["rows"]) == 2
+        expect(page.locator("#draftFrame")).to_be_visible()
+        page.locator("#draftCode").select_option("DEMO-02")
+        for kind in ("minutes", "request", "diary"):
+            page.locator("#draftKind").select_option(kind)
+            expect(page.locator("#draftFrame")).to_be_visible()
+            with page.expect_download() as single:
+                page.locator("#draftWord").click()
+            with ZipFile(single.value.path()) as word:
+                text = word.read("word/document.xml")
+                assert b"DEMO-02" in text and b"DEMO-01" not in text
         with page.expect_download() as dl:
             page.locator("#export").click()
         with ZipFile(dl.value.path()) as archive:

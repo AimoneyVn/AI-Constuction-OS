@@ -96,8 +96,22 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 <button type="submit">Tạo dự án</button>
 </form></section>
 <section id="workspace" hidden>
-<div class="row"><h1 id="title" style="margin-right:auto"></h1><a class="action" id="singleSheet" download>In từng mã Excel ↓</a><a href="/mail-template.docx" download>Mẫu trộn Word ↓</a><a class="action" id="export" download>Tải hồ sơ ZIP ↓</a></div>
+<div class="row"><h1 id="title" style="margin-right:auto"></h1><button id="autoOpen" class="action">Hồ sơ tự động</button><a id="singleSheet" download>Bảng Excel</a><a class="action" id="export" download>Tải hồ sơ ZIP ↓</a></div>
 <nav></nav>
+<section class="card" id="draftPanel" hidden>
+<h2>Hồ sơ tự động</h2>
+<div class="grid">
+<label>Công việc<select id="draftCode"></select></label>
+<label>Hồ sơ<select id="draftKind"><option value="minutes">Biên bản nghiệm thu</option><option value="request">Phiếu yêu cầu nghiệm thu</option><option value="diary">Nhật ký thi công</option></select></label>
+<label><span id="draftCaption"></span><select id="draftSource"></select></label>
+</div>
+<div class="row"><strong id="draftInfo" style="margin-right:auto"></strong>
+<a class="action" id="draftPrint" target="_blank" rel="noopener">Mở để in</a>
+<a class="action" id="draftWord" download>Tải Word</a><a id="draftPdf" download>Tải PDF</a></div>
+<p style="margin-top:12px" id="draftStatus" role="status"></p>
+<iframe hidden id="draftFrame" title="Hồ sơ đang chọn" style="width:100%;height:76vh;border:0"></iframe>
+</section>
+
 <div id="view"></div>
 <form id="record" class="card" hidden>
 <h2>Ghi nhận theo chứng từ</h2>
@@ -309,7 +323,72 @@ async function showRevisions(pid){
   $('#view').innerHTML=card('Lịch sử dự án','<p>Bộ hồ sơ được tạo lại từ dữ liệu từng phiên bản bằng mẫu xuất hiện tại. Tệp gốc giữ nguyên.</p><div class="scroll"><table><thead><tr><th>Phiên bản</th><th>Thời gian UTC</th><th>Người nhập</th><th>Thao tác</th><th>Hồ sơ</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>');
  }catch(error){if(data.id===pid&&tab===6)$('#view').textContent=error.message}
 }
+let currentDraft=null, draftURL=null, lastChoice=null;
+function clearDraft(){
+ currentDraft?.abort();
+ if(draftURL)URL.revokeObjectURL(draftURL);
+ draftURL=null;
+}
+function automaticPanel(){
+ const panel=$('#draftPanel'), work=$('#draftCode'), type=$('#draftKind'), source=$('#draftSource');
+ const keep=lastChoice?.id===data.id?lastChoice:null;
+ work.replaceChildren(...data.register.map(row=>new Option(row.boq_code+' · '+row.work,row.boq_code)));
+ if(keep){work.value=keep.code;type.value=keep.kind}
+ if(work.selectedIndex<0)work.selectedIndex=0;
+ function update(){
+  clearDraft();
+  const code=work.value, kind=type.value;
+  lastChoice={id:data.id,code,kind,source:source.value};
+  const row=data.register.find(r=>r.boq_code===code);
+  const plan=data.schedule.find(r=>r.boq_code===code);
+  const url='/api/'+data.id+'/draft/'+kind+'.';
+  const query='?'+new URLSearchParams({code,source:source.value,version:data.recorded||''});
+  $('#draftInfo').textContent='Kế hoạch '+plan.planned_start+' → '+plan.planned_end+'   ·   '+row.planned_quantity+' '+row.unit;
+  $('#draftWord').href=url+'docx'+query;
+  $('#draftPrint').href=url+'pdf'+query;
+  $('#draftPdf').href=url+'pdf'+query;
+  $('#draftPdf').download=kind+'-'+code+'.pdf';
+  const frame=$('#draftFrame'), status=$('#draftStatus');
+  frame.hidden=true;frame.removeAttribute('src');
+  status.textContent='Đang lập dự thảo…';
+  const controller=currentDraft=new AbortController();
+  fetch(url+'pdf'+query,{signal:controller.signal}).then(async response=>{
+   if(!response.ok)throw Error((await response.json()).error||'Không lập được dự thảo.');
+   const blob=await response.blob();
+   if(controller.signal.aborted||!panel.isConnected)return;
+   draftURL=URL.createObjectURL(blob);
+   frame.src=draftURL+'#toolbar=1&view=FitH';frame.hidden=false;
+   status.textContent='Dự thảo chưa phê duyệt. Kiểm tra thông tin còn thiếu trước khi in.';
+  }).catch(err=>{if(!controller.signal.aborted)status.textContent=err.message});
+ }
+ function options(){
+  const diary=type.value==='diary';
+  const list=diary?data.diary.filter(r=>r.boq_code===work.value).map(r=>new Option(r.planned_date,r.planned_date)):
+   data.documents.filter(r=>r.boq_code===work.value&&r.request_ref).reverse().map(r=>new Option([r.request_ref,r.zone,r.request_period].filter(Boolean).join(' · '),r.document_id));
+  if(diary){
+   const dates=new Set(data.events.filter(e=>e.kind==='execution'&&e.code===work.value).map(e=>e.period));
+   const planned=new Set(list.map(o=>o.value));
+   for(const o of list)if(dates.has(o.value))o.text+=' · Đã ghi nhận';
+   for(const date of dates)if(!planned.has(date))list.push(new Option(date+' · Ngoài kế hoạch',date));
+   if(dates.size)list.find(o=>o.value===[...dates].sort().pop()).defaultSelected=true;
+  }
+  if(!diary)list.push(new Option('Theo kế hoạch, chưa có phiếu',''));
+  source.replaceChildren(...list);
+  $('#draftCaption').textContent=diary?'Ngày nhật ký':'Đợt yêu cầu và vị trí';
+  if(lastChoice?.id===data.id&&lastChoice.code===work.value&&
+     (lastChoice.kind===type.value||(lastChoice.kind!=='diary'&&!diary))&&
+     list.some(o=>o.value===lastChoice.source))source.value=lastChoice.source;
+  update();
+ }
+ work.onchange=type.onchange=options;
+ source.onchange=update;
+ options();
+}
+$('#autoOpen').onclick=()=>{render(7);$('#draftPanel').scrollIntoView({block:'start'})};
 function render(i){
+ clearDraft();
+ $('#draftPanel').hidden=i!==7;
+ if(i===7)automaticPanel();
  tab=i;
  const {events,rows,schedule,diary,quality,finance,contract,clauses}=data;
  const filter=(...types)=>events.filter(e=>types.includes(e.kind));
@@ -466,7 +545,7 @@ create.onsubmit=e=>{
  const p=await api('',body,creationKey??=crypto.randomUUID());
  creationKey=undefined;
  projects.add(new Option(p.name,p.id));
- openProject(p);create.reset();contractBox.readOnly=false;$('#detachDocx').hidden=true;notice('Đã tạo dự án.');
+ lastChoice=null;openProject(p,7);create.reset();contractBox.readOnly=false;$('#detachDocx').hidden=true;notice('Đã lập hồ sơ theo dự toán. Chọn công việc để xem và in từng bản.');
  });
 };
 record.onsubmit=e=>{
@@ -484,7 +563,12 @@ record.onsubmit=e=>{
    if(!file.size||file.size>3*1024*1024)throw Error('Tệp phải có nội dung và không vượt quá 3 MB.');
    body.attachment={name:file.name,content:await encodeFile(file)};
   }
-  openProject(await api('/'+encodeURIComponent(data.id),body),3);
+  const saved=await api('/'+encodeURIComponent(data.id),body);
+  if(body.kind==='request'||body.kind==='execution'){
+   lastChoice={id:saved.id,code:body.code,kind:body.kind==='request'?'minutes':'diary',
+    source:body.kind==='request'?saved.documents.at(-1).document_id:body.period};
+  }
+  openProject(saved,3);
   notice('Đã lưu ghi nhận.');
  });
 };

@@ -13,3 +13,6 @@ Nếu báo cổng 8765 đang bận, đóng phiên cũ trước. Nếu tệp nati
 
 Bài thử 100 công việc
 Tạo dự án mới, chọn samples\DEMO-100\BOQ-100.xlsx và Hop-dong.docx trong cùng thư mục. Chọn 04/01/2027 và 1 ngày cho mỗi công việc để tái lập bài thử. Tải hồ sơ ZIP. Thư mục in-a4 chứa danh mục, biểu đồ Gantt và 100 tờ nhật ký. du-thao.pdf gồm phiếu và biên bản xen kẽ. Các ngày chỉ dùng để thử quy trình.
+
+HỒ SƠ TỰ ĐỘNG
+Sau khi nhập dự toán và hợp đồng, ứng dụng tự mở bản dự thảo đầu tiên. Với dự án đã lưu, nhấn Hồ sơ tự động. Chọn công việc và loại hồ sơ. Nếu đã có phiếu yêu cầu, kiểm tra đợt và vị trí. Nhật ký lấy các dòng thực hiện cùng mã và ngày, kể cả ngày ngoài kế hoạch. Mở để in hoặc tải riêng Word/PDF. Không cần kết nối dữ liệu bằng Word. Chọn Tải hồ sơ ZIP chỉ khi cần toàn bộ.

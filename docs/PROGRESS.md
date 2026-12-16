@@ -44,3 +44,7 @@ Workflow Windows Offline dựng gói độc lập từ Python 3.12.10 nhúng x64
 ## In từng mã và trộn thư
 
 Giao diện có hai đường tải độc lập với ZIP tại /api/{pid}/form.xlsx và /mail-template.docx. Excel có hai trang In, DuLieu. B4 chọn mã và E4 chọn mẫu. Hướng dẫn tại templates/README.md. Đã đối chiếu 300 lựa chọn bằng Aspose.Cells với bộ DEMO, kiểm tra 13 trường Word bằng python-docx. Chưa có bản mẫu nghiệp vụ gốc để so hoặc thử bằng Microsoft Office trên máy người dùng.
+
+## Hồ sơ tự động theo công việc
+
+Mở panel Hồ sơ tự động sau nhập hoặc qua nút cùng tên, GET /api/{pid}/draft/{kind}.{ext} với code, source, version. Hỗ trợ minutes, request, diary với docx và pdf. Đợt yêu cầu tham chiếu đúng mã và vị trí, nhật ký lấy cùng mã và ngày kể cả ngoài tiến độ. Không sửa lịch sử hoặc tự xác nhận. Nếu thay đổi phiên bản thì tải lại dự án. 139 kiểm thử cục bộ đạt. Bài thử tests.pilot100 mở CV052, đọc riêng sáu tệp. Bài thử Windows kiểm tra thêm gói chạy độc lập. Cần đối chiếu biểu mẫu gốc trước khi dùng hồ sơ thật.

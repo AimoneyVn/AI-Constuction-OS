@@ -124,6 +124,27 @@ def pilot(folder):
             assert sent.value.ok, sent.value.text()
             p = sent.value.json()
             expect(page.locator("#title")).to_have_text(p["name"])
+            expect(page.locator("#draftFrame")).to_be_visible()
+            page.locator("#draftCode").select_option("CV052")
+            for kind, token in (("minutes", "NT-0052-2"), ("request", "NT-0052-1"), ("diary", "NK-0052")):
+                page.locator("#draftKind").select_option(kind)
+                expect(page.locator("#draftFrame")).to_be_visible()
+                expect(page.locator("#draftStatus")).to_contain_text("chưa phê duyệt")
+                for ext, link in (("pdf", "#draftPdf"), ("docx", "#draftWord")):
+                    with page.expect_download() as single:
+                        page.locator(link).click()
+                    file = single.value.path()
+                    if ext == "pdf":
+                        pdf = PdfReader(file)
+                        assert len(pdf.pages) == 1
+                        content = pdf.pages[0].extract_text()
+                    else:
+                        content = " ".join(par.text for par in Document(file).paragraphs)
+                    assert token in content and "CV052" in content and "CV051" not in content
+                if kind == "minutes":
+                    page.wait_for_timeout(800)
+                    page.screenshot(path=folder / "Ho-so-tu-dong.png")
+            page.get_by_role("button", name="Tổng quan", exact=True).click()
             page.screenshot(path=folder / "Tong-quan.png")
             with page.expect_download() as download:
                 page.locator("#export").click()

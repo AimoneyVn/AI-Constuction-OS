@@ -32,6 +32,7 @@ from src.modules.dossier_pipeline import build_dossier
 from src.modules.dossier_xlsx import export_xlsx
 from src.modules.print_plan import plan_pdfs
 from src.modules.single_form import workbook_bytes
+from src.modules.auto_form import render_one
 from src.modules.mail_template import template_bytes
 from src.modules.final_account import summarize
 from src.modules.forms import apply_forms
@@ -479,6 +480,22 @@ def preview(pid: int):
         export_pdf(project, path)
         return Response(path.read_bytes(), media_type="application/pdf",
                         headers={"Content-Disposition": "inline; filename=draft.pdf"})
+
+
+@app.get("/api/{pid}/draft/{kind}.{ext}")
+def one_draft(pid: int, kind: str, ext: str, code: str, source: str = "", version: str = ""):
+    from urllib.parse import quote
+    p = project(pid)
+    if version and version != p.get("recorded"):
+        return error("Dữ liệu đã thay đổi. Vui lòng tải lại dự án.", 409)
+    content = render_one(p, code, kind, source, ext)
+    name = {"minutes": "Bien-ban", "request": "Phieu", "diary": "Nhat-ky"}[kind]
+    filename = quote("-".join(filter(None, [name, code[:60], source])) + "." + ext, safe="")
+    media = "application/pdf" if ext == "pdf" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    mode = "inline" if ext == "pdf" else "attachment"
+    return Response(content, media_type=media, headers={
+        "Content-Disposition": f"{mode}; filename*=UTF-8''{filename}",
+        "X-Content-Type-Options": "nosniff"})
 
 
 @app.get("/api/{pid}/form.xlsx")
