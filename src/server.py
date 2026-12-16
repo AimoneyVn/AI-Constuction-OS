@@ -534,6 +534,8 @@ def batch_drafts(pid: int, indices: str, version: str):
             path = Path(tmp) / ("Du-thao-ke-hoach." + ext)
             export(dict(p, documents=docs), path)
             archive.write(path, path.name)
+        from src.modules.quality_review_html import render_quality_review
+        archive.writestr("Kiem-tra-ban-nhap.html", render_quality_review(docs, planned=True))
         archive.writestr("Doi-chieu.json", json.dumps(dict(
             project=p["name"], version=version,
             codes=[rows[i]["boq_code"] for i in sorted(positions)],

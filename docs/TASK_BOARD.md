@@ -21,3 +21,4 @@ Trạng thái hiện tại theo [ma trận kiểm chứng](PHASE1_MATRIX.md). B�
 ## Rà soát và xuất nhóm trên web
 - 175 kiểm thử đạt trên Linux. Chromium pilot100 tìm CV05, chọn CV050–CV059, tải một ZIP, đọc lại 20 trang PDF và Word. Chặn trùng, ngoài phạm vi và phiên bản cũ.
 - Chỉ xuất mẫu kế hoạch. Tiếp theo kiểm chứng thời gian với người lập hồ sơ, thử lọc nhiều đợt thực tế và kiểm tra Excel desktop. Chưa có số đo năng suất thực địa.
+- Tích hợp 965e7c8 bảo vệ phiên bản bản vẽ và 660c48b xuất bảng kiểm tra trường trống của các dự thảo đã chọn.

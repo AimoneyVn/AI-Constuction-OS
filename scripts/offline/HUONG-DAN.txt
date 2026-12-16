@@ -36,3 +36,4 @@ bấm Chọn kết quả, kiểm tra 10 mã rồi Tải Word và PDF. Giải né
 Lọc Còn thiếu theo danh mục sau khi đặt yêu cầu từng vị trí trong Chất lượng.
 Chưa lập danh mục nghĩa là chưa biết phải kiểm tra những gì. Đổi bộ lọc sẽ bỏ chọn.
 Gói nhóm chỉ dùng kế hoạch BOQ. Muốn in đúng đợt thực tế, chọn từng mã, đợt và vị trí.
+Mở Kiem-tra-ban-nhap.html trong ZIP để xem trường còn trống trên từng mẫu kế hoạch.

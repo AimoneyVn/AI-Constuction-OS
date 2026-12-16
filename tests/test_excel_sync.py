@@ -35,6 +35,8 @@ class Sync(test_alpha.unittest.TestCase):
         for invalid in ["", "-1", "0,0", "999999", "1.2"]:
             self.assertEqual(get(invalid).status_code, 400)
         with ZipFile(BytesIO(get("0").raise_for_status().content)) as z:
+            review = z.read("Kiem-tra-ban-nhap.html").decode()
+            self.assertIn("Thiếu ngày nghiệm thu", review)
             manifest = json.loads(z.read("Doi-chieu.json"))
             self.assertEqual(manifest["codes"], [code])
             self.assertEqual(manifest["checklists"][0]["missing"], ["material"])
