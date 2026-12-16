@@ -109,3 +109,9 @@ BEGIN SELECT RAISE(ABORT,'immutable ownership link'); END;
 CREATE TRIGGER change_request_ownership_update BEFORE UPDATE ON change_request
 WHEN NEW.id IS NOT OLD.id OR NEW.project_id IS NOT OLD.project_id
 BEGIN SELECT RAISE(ABORT,'immutable ownership link'); END;
+
+-- Preserve drawing provenance once an execution batch references a revision.
+CREATE TRIGGER revision_source_lock BEFORE UPDATE OF source_ref,version ON revision
+WHEN (NEW.source_ref IS NOT OLD.source_ref OR NEW.version IS NOT OLD.version)
+AND EXISTS(SELECT 1 FROM batch WHERE revision_id=OLD.id)
+BEGIN SELECT RAISE(ABORT,'referenced revision is immutable'); END;
