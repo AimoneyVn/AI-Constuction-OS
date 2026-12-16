@@ -19,6 +19,8 @@ class QualityMissingTests(unittest.TestCase):
         before = deepcopy(docs)
         issues = missing_quality_fields(docs)
         self.assertEqual(dossier["missing_quality"], issues)
+        self.assertEqual(dossier["invalid_quality"], [])
+        self.assertTrue(all(doc["status"] == "draft" for doc in docs))
         self.assertTrue(docs)
         self.assertEqual(len(issues), len(docs))
         for doc, issue in zip(docs, issues):
