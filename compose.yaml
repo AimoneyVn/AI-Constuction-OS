@@ -1,0 +1,16 @@
+services:
+  web:
+    build: .
+    environment:
+      - OS_USERS
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - site-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  site-data:

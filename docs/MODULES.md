@@ -1,3 +1,5 @@
+Danh mục khởi tạo v0.1, giữ để truy vết. Xem [ma trận Alpha](PHASE1_MATRIX.md) để biết các file đang được dùng.
+
 # 25 modules
 - M01 project: scaffold
 - M02 contract: scaffold

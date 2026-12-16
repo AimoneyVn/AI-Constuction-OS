@@ -1,0 +1,31 @@
+name: Windows Offline
+on:
+  push:
+    branches: [feature/phase1]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pip==26.2.2
+      - run: python -m pip install -r requirements-phase1.txt playwright
+      - run: python -m playwright install chromium
+      - run: python scripts/offline/build.py dist
+      - name: Test extracted offline application
+        run: |
+          python -m zipfile -e (Get-ChildItem dist/*.zip).FullName "$env:RUNNER_TEMP/Offline Test"
+          python tests/offline_windows.py "$env:RUNNER_TEMP/Offline Test"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConstructionOS-Windows-Offline
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30

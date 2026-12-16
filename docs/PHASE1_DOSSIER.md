@@ -1,2 +1,3 @@
-# Phase 1 dossier checks
-Use Document(project_id, scope_id, kind, reference) and missing_documents with a user-configured checklist. Missing kinds are sorted and deduplicated. References from another project or scope and blank references do not satisfy requirements. Presence does not establish authenticity or approval. No statutory checklist is assumed. Synthetic data only. Run python -m unittest discover -s tests -v. Persistence, exports and UI remain future work.
+# Danh mục hồ sơ
+
+Trong Chất lượng, chọn mã, vị trí và loại hồ sơ cần đối chiếu. Danh mục cấu hình theo phạm vi dùng src/modules/documents.py và src/modules/quality.py. Khác biệt giữa các nhóm chưa ghi nhận và danh mục bắt buộc do người dùng lựa chọn được giữ riêng. Có tham chiếu chưa chứng minh hiệu lực. Biên bản dự thảo không điền kết luận hoặc chữ ký. Xem test_documents.py, test_alpha.py và test_template_fields.py.

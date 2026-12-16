@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Construction OS · Hồ sơ công trình</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f7;color:#182c3e;font:15px/1.55 system-ui,sans-serif}
+header{background:#112839;color:white}
+.wrap,main{max-width:1180px;margin:auto;padding:20px}
+.wrap,.row,nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font-size:19px;font-weight:750;margin-right:auto}
+.brand b{background:#ffc950;color:#112839;padding:4px 8px;border-radius:5px;margin-right:8px}
+button,input,select,textarea,.action{font:inherit;color:inherit;background:white;border:1px solid #ccd5df;padding:10px 14px;border-radius:7px;max-width:100%}
+button,.action{cursor:pointer;font-weight:600;text-decoration:none}
+button:hover,.action:hover{filter:brightness(.93)}
+button:disabled{opacity:.5}
+button[type=submit],.action{background:#006c60;color:white;border:0}
+header select,header button{color:#112839}
+header button{background:#ffc950;border:0}
+main{padding-top:32px}
+h1,h2,p{margin:0 0 14px}
+h1{line-height:1.25;font-size:clamp(24px,4vw,34px);overflow-wrap:anywhere}
+h2{font-size:19px}
+p,small{color:#526677}
+small{font-size:13px;font-weight:600}
+a{color:#006c60}
+nav{border-bottom:1px solid #ccd5df;margin:18px 0 24px;gap:4px;flex-wrap:nowrap;overflow:auto}
+nav button{border:none;background:transparent;border-radius:0;border-bottom:3px solid transparent;white-space:nowrap}
+nav .active{color:#006c60;border-color:currentColor}
+.card{background:white;border:1px solid #dae1e7;border-radius:12px;padding:clamp(16px,3vw,28px);margin-bottom:20px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:16px}
+label{font-weight:600;display:block;margin-bottom:16px}
+label :is(input,select,textarea){width:100%;font-weight:400;display:block;margin-top:6px}
+.stat{display:block;font-size:34px;color:#006c60}
+.scroll{max-height:500px;overflow:auto;scrollbar-color:#55847e #edf3f6}
+.scroll:focus-visible{outline:2px solid #008778}
+.records th{z-index:2}
+.records :is(th,td):first-child{position:sticky;left:0;box-shadow:1px 0 #d8e2e8;max-width:min(30vw,240px)}
+.records th:first-child{z-index:3}
+.records td:first-child{background:white;z-index:1}
+.records tr:hover td{background:#effaf8}
+.vnd{text-align:right;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+td,th{padding:12px;border-bottom:1px solid #e3e9ed;white-space:pre-wrap;min-width:105px;max-width:440px;overflow-wrap:anywhere}
+th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
+.track{min-width:210px;background:#eff4f7;border-radius:4px}
+.track div{height:14px;background:#008778;border-radius:4px}
+#notice:not(:empty){padding:14px;background:#fff2ce;border-left:4px solid #e29715;margin-bottom:20px;overflow-wrap:anywhere}
+#intro{max-width:790px;margin:auto}
+[hidden]{display:none!important}
+@media(max-width:640px){.wrap,main{padding:14px}.brand{width:100%}header select{flex:1;min-width:0}.grid{gap:4px}.card{margin-bottom:10px}}
+</style>
+<header><div class="wrap"><div class="brand"><b>VN</b> Construction OS</div>
+<select id="projects" aria-label="Chọn dự án"><option value="">Chọn dự án</option></select>
+<span id="actor"></span><button id="new" hidden>＋ Dự án mới</button></div></header>
+<main>
+<p>Giai đoạn 1 · Chỉ nhập dữ liệu giả lập. Mọi bản dự thảo cần người có thẩm quyền kiểm tra.</p>
+<div id="notice" role="status"></div>
+<section id="intro" hidden>
+<div class="card"><button type="button" id="demo">Tạo dự án mẫu</button> Dùng dữ liệu giả lập để thử quy trình.</div>
+<form id="create" class="card">
+<h1>Khởi tạo hồ sơ công trình</h1>
+<p>Nhập dự toán và hợp đồng để lập kế hoạch, tạo mẫu nhật ký và theo dõi thanh toán.</p>
+<label>Tên dự án<input name="name" required placeholder="Ví dụ: Nhà điều hành A"></label>
+<div class="grid">
+<label>Công trình<input name="building"></label>
+<label>Hạng mục<input name="section"></label>
+<label>Nhà thầu<input name="contractor"></label>
+<label>Gói công việc<input name="package"></label>
+</div>
+<label>Dự toán Excel (.xls, .xlsx) <a href="/demo.xlsx" download>Tải bảng mẫu</a><input name="file" type="file" accept=".xls,.xlsx" required></label>
+<details id="columns" style="margin-bottom:16px">
+<summary style="cursor:pointer;color:#006c60;font-weight:600">Tùy chọn nhập Excel</summary>
+<p>Để trống tên trang tính để dùng trang mặc định. Dòng tiêu đề được tính từ 1.</p>
+<div class="grid">
+<label>Tên trang tính<input name="sheet" placeholder="Trang mặc định"></label>
+<label>Dòng tiêu đề<input name="header_row" type="number" min="1" max="1048576" value="1"></label>
+</div>
+<p>Để trống cả năm ô để tự nhận diện cột, hoặc nhập đủ năm số cột khác nhau. Cột A là 1, B là 2, C là 3.</p>
+<div class="grid">
+<label>Mã công việc<input name="map_code" type="number" min="1" max="16384"></label>
+<label>Tên công việc<input name="map_description" type="number" min="1" max="16384"></label>
+<label>Đơn vị<input name="map_unit" type="number" min="1" max="16384"></label>
+<label>Khối lượng<input name="map_quantity" type="number" min="1" max="16384"></label>
+<label>Đơn giá<input name="map_unit_price" type="number" min="1" max="16384"></label>
+</div>
+</details>
+<label>Nhập hợp đồng Word (tùy chọn)<input type="file" id="docx" accept=".docx"></label><button type="button" id="detachDocx" hidden>Bỏ tệp, giữ văn bản</button>
+<p>Rà lại thân văn bản và từng ô bảng theo thứ tự dòng. Bản trích không giữ bố cục, ảnh, đầu trang, chân trang hay số thứ tự tự động. Để nhập tay, bỏ chọn tệp.</p>
+<label>Nội dung hợp đồng<textarea name="contract" required rows="5" placeholder="Dán nguyên văn nội dung hợp đồng giả lập"></textarea></label>
+<div class="grid">
+<label>Ngày khởi công dự kiến<input name="start" type="date" required></label>
+<label>Số ngày dự kiến mỗi công việc<input name="days" type="number" min="1" value="1" required></label>
+</div>
+<button type="submit">Tạo dự án</button>
+</form></section>
+<section id="workspace" hidden>
+<div class="row"><h1 id="title" style="margin-right:auto"></h1><button id="autoOpen" class="action">Hồ sơ tự động</button><a id="singleSheet" download>Bảng Excel</a><a class="action" id="export" download>Tải hồ sơ ZIP ↓</a></div>
+<nav></nav>
+<section class="card" id="draftPanel" hidden>
+<h2>Hồ sơ tự động</h2>
+<div class="grid">
+<label>Công việc<select id="draftCode"></select></label>
+<label>Hồ sơ<select id="draftKind"><option value="minutes">Biên bản nghiệm thu</option><option value="request">Phiếu yêu cầu nghiệm thu</option><option value="diary">Nhật ký thi công</option></select></label>
+<label><span id="draftCaption"></span><select id="draftSource"></select></label>
+</div>
+<div class="row"><strong id="draftInfo" style="margin-right:auto"></strong>
+<a class="action" id="draftPrint" target="_blank" rel="noopener">Mở để in</a>
+<a class="action" id="draftWord" download>Tải Word</a><a id="draftPdf" download>Tải PDF</a></div>
+<p style="margin-top:12px" id="draftStatus" role="status"></p>
+<iframe hidden id="draftFrame" title="Hồ sơ đang chọn" style="width:100%;height:76vh;border:0"></iframe>
+</section>
+
+<div id="view"></div>
+<form id="record" class="card" hidden>
+<h2>Ghi nhận theo chứng từ</h2>
+<p>Chỉ nhập kết quả đã có nguồn xác nhận. Thao tác này lưu lịch sử và không phê duyệt hồ sơ.</p>
+<div class="grid">
+<label>Loại hồ sơ<select name="kind"></select></label>
+<label>Công việc<select name="code" required></select></label>
+<label>Vị trí<input name="zone" required></label>
+</div>
+<div class="grid">
+<label>Ngày / phiên bản / đợt<input name="period" required></label>
+<label>Khối lượng<input name="quantity" inputmode="decimal" placeholder="Ví dụ: 12.5"></label>
+<label>Mã chứng từ nguồn<input name="ref" required></label>
+</div>
+<label hidden>Đối chiếu dòng chứng từ trước đó<select name="source_index" disabled></select></label>
+<div id="site" class="grid">
+<label>Thời tiết<input name="weather"></label>
+<label>Nhân lực<input name="personnel"></label>
+<label>Thiết bị<input name="equipment"></label>
+</div>
+<label hidden><input type="checkbox" name="concealed" style="display:inline;width:auto"> Công việc bị che khuất (bắt buộc đính kèm bằng chứng và tham chiếu kiểm tra)</label>
+<label hidden>Mã hồ sơ kiểm tra của người có thẩm quyền<input name="review_ref" disabled></label>
+<label>Tệp chứng từ (PDF, PNG hoặc JPEG, tối đa 3 MB)<input type="file" name="attachment" accept=".pdf,.png,.jpg,.jpeg"></label>
+<label>Chi tiết hồ sơ<textarea name="notes" rows="3" placeholder="Nội dung thực tế, thời tiết, nhân lực, thiết bị hoặc thông tin tài liệu"></textarea></label>
+<label hidden><input type="checkbox" name="confirmed" style="width:auto;display:inline"> Tôi đã kiểm tra xác nhận của người có thẩm quyền trên chứng từ nguồn.</label>
+<button type="submit">Lưu ghi nhận</button>
+</form>
+<div id="history"></div>
+</section>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), projects=$('#projects'), create=$('#create'), record=$('#record');
+const kinds={execution:'Nhật ký thi công',material:'Vật liệu',test:'Thí nghiệm',request:'Yêu cầu nghiệm thu',acceptance:'Nghiệm thu',asbuilt:'Hoàn công',variation:'Phát sinh',eligibility:'Xác nhận đủ điều kiện thanh toán',payment:'Thanh toán'};
+const labels={concealed:'Bị che khuất',review_ref:'Hồ sơ kiểm tra',required:'Cần có',source_ref:'Tham chiếu trước',source_period:'Kỳ nguồn',source_index:'Dòng nguồn',source_sheet:'Trang tính nguồn',source_row:'Dòng nguồn',gross:'Trước điều chỉnh',adjustments:'Điều chỉnh',net:'Sau điều chỉnh',balance:'Số dư',refs:'Chứng từ',attachment:'Tệp chứng từ',conclusion:'Kết luận',source:'Nguồn',request_ref:'Phiếu yêu cầu',requested_quantity:'KL yêu cầu',request_period:'Kỳ yêu cầu',category:'Nhóm',predecessor:'Công việc trước',reason:'Lý do',actor:'Người nhập',recorded:'Thời điểm',confirmed:'Đã đối chiếu',documents:'Hồ sơ',planned_start:'Bắt đầu',planned_end:'Kết thúc',planned_quantity:'KL dự kiến',document_id:'Mã hồ sơ',title:'Tên hồ sơ',contract_ref:'Mã băm hợp đồng',versions:'Phiên bản',records:'Chi tiết',drafts:'Dự thảo',reviewer:'Người duyệt',accepted_quantity:'KL nghiệm thu',inspection_date:'Ngày nghiệm thu',ceiling:'Giới hạn',allocated:'Đã phân bổ',final_amount:'Giá trị quyết toán',periods:'Các đợt', ...kinds,code:'Mã',boq_code:'Mã BOQ',work:'Công việc',description:'Công việc',unit:'Đơn vị',price:'Đơn giá',quantity:'Khối lượng',unit_price:'Đơn giá',kind:'Loại',zone:'Vị trí',period:'Ngày / đợt',ref:'Chứng từ',notes:'Chi tiết',line:'Dòng',topic:'Chủ đề',quote:'Trích dẫn',planned_date:'Ngày dự kiến',planned_work:'Kế hoạch',actual_work:'Thực hiện',actual_quantity:'KL thực tế',personnel:'Nhân lực',equipment:'Thiết bị',weather:'Thời tiết',evidence_ref:'Bằng chứng',status:'Trạng thái',missing:'Còn thiếu',contract:'Hợp đồng',executed:'Thực hiện',accepted:'Nghiệm thu',eligible:'Đủ điều kiện',paid:'Đã phân bổ',remaining:'Còn lại',amount:'Giá trị'};
+const tabs=['Tổng quan','Dự toán','Tiến độ','Ghi nhận','Chất lượng','Quyết toán','Phiên bản'];
+let data,tab=0;
+const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+function notice(msg){$('#notice').textContent=msg;window.scrollTo(0,0)}
+let session={},creationKey,demoKey;
+async function api(path,body,key){
+ const headers={'Content-Type':'application/json'};
+ if(key)headers['Idempotency-Key']=key;
+ const url=path==='/session'?path:'/api'+path;
+ const r=await fetch(url,body?{method:'POST',headers,body:JSON.stringify(body)}:{});
+ const value=await r.json().catch(()=>null);
+ const errors={401:'Cần đăng nhập để tiếp tục.',403:'Không có quyền thực hiện thao tác này.',404:'Không tìm thấy hồ sơ.',409:'Dữ liệu bị trùng hoặc đã thay đổi.',413:'Tệp quá lớn.',422:'Kiểm tra lại dữ liệu đã nhập.'};
+ if(!r.ok||!value||value.error)throw Error(value?.error||errors[r.status]||'Máy chủ phản hồi không hợp lệ ('+r.status+').');
+ return value;
+}
+function profilePanel(){
+ const labels={name:'Tên dự án',building:'Công trình',section:'Hạng mục',contractor:'Nhà thầu',package:'Gói công việc'};
+ const inputs=Object.entries(labels).map(([key,label])=>'<label>'+label+'<input name="'+key+'" value="'+esc(data[key]??'')+'" '+(key==='name'?'required':'')+'></label>').join('');
+ return '<details class="card"><summary>Chỉnh sửa thông tin dự án</summary><form id="profile"><div class="grid">'+inputs+'</div><label><input type="checkbox" required style="display:inline;width:auto"> Tôi đã kiểm tra thông tin thay đổi.</label><button type="submit">Lưu thông tin dự án</button></form></details>';
+}
+function checklistPanel(){
+ const names=items=>items.map(k=>kinds[k]??k);
+ const rows=(data.checklists||[]).map(({code,zone,required,missing})=>({code,zone,required:names(required),missing:names(missing)}));
+ const summary=table('Đối chiếu theo vị trí',rows);
+ if(!session.can_edit)return summary;
+ const options=data.rows.map(r=>'<option value="'+esc(r.code)+'">'+esc(r.code)+' · '+esc(r.description)+'</option>').join('');
+ const boxes=['execution','material','test','request','acceptance','asbuilt'].map(k=>'<label><input type="checkbox" name="required" value="'+k+'" style="display:inline;width:auto"> '+esc(kinds[k])+'</label>').join('');
+ return summary+card('Danh mục cần đối chiếu','<form id="checklist"><div class="grid"><label>Công việc<select name="code" required>'+options+'</select></label><label>Vị trí<input name="zone" required></label></div><div class="grid">'+boxes+'</div><button type="submit">Lưu danh mục</button></form>');
+}
+function card(title,html){return '<section class="card"><h2>'+title+'</h2>'+html+'</section>'}
+function cell(k,v){
+ if(k==='attachment'&&v&&/^[a-f0-9]{64}$/.test(v.sha256)){
+  const url='/api/'+encodeURIComponent(data.id)+'/files/'+v.sha256;
+  return '<a download href="'+url+'" title="SHA-256 '+v.sha256+'">'+esc(v.name)+'</a> ('+esc(v.size)+' byte)';
+ }
+ if(Array.isArray(v))return v.map(item=>cell('',item)).join('<br>')||'—';
+ if(v&&typeof v==='object')return Object.entries(v).map(([key,value])=>'<b>'+esc(labels[key]??key)+'</b> '+cell(key,value)).join('<br>');
+ if(typeof v==='boolean')return v?'Có':'Không';
+ return esc(k==='kind'?(kinds[v]??v):v==='draft'&&k==='status'?'Dự thảo':v);
+}
+function qualityTables(scopes){
+ if(!scopes.length)return table('Hồ sơ chất lượng và nghiệm thu',[]);
+ return scopes.map(scope=>{
+  const {code,zone,missing,status,records,versions,drafts}=scope;
+  return card('Hồ sơ '+esc(code)+' · '+esc(zone),'<p>'+esc(status)+'</p><b>Chưa ghi nhận</b> '+esc(missing.join(', ')||'—'))+
+   table('Chi tiết hồ sơ',records)+(versions.length?table('Lịch sử bản vẽ',versions):'')+
+   (drafts.length?table('Dự thảo nghiệm thu',drafts):'');
+ }).join('');
+}
+function aiPanel(ai){
+ const intro=card('Phân tích với Ollama','<p>Tùy chọn này cần mô hình cục bộ. Kiểm tra từng đề xuất với hồ sơ nguồn trước khi sử dụng.</p><button id="analyze">Phân tích bằng AI</button>');
+ if(!ai?.model)return intro;
+ return intro+card('Trình tự đề xuất · '+esc(ai.model),'<p>'+ai.sequence.map(esc).join(' → ')+'</p><button id="prefill">Điền vào kế hoạch để xem xét</button>')+
+ table('Điều khoản do AI trích dẫn',ai.clauses)+table('Đề xuất của AI',ai.proposals);
+}
+$('#view').addEventListener('click',e=>{
+ if(e.target.id==='analyze')run(async()=>{
+  const p=await api('/'+encodeURIComponent(data.id)+'/ai',{});
+  openProject(p,1);
+  notice('Đã phân tích. Kế hoạch vẫn giữ nguyên.');
+ });
+ if(e.target.id==='prefill'){
+  const order=new Map(data.ai.sequence.map((code,i)=>[code,i+1]));
+  if(order.size!==data.schedule.length||order.size!==data.ai.sequence.length||
+     !data.schedule.every(row=>order.has(row.boq_code)))return notice('Trình tự đề xuất không khớp danh mục công việc.');
+  render(2);
+  document.querySelectorAll('#plan tbody tr').forEach((row,i)=>{
+   row.querySelector('input').value=order.get(data.schedule[i].boq_code);
+  });
+  $('#plan').insertAdjacentHTML('afterbegin','<p>Đã điền thứ tự đề xuất. Kiểm tra trước khi bấm Cập nhật kế hoạch.</p>');
+  $('#plan').scrollIntoView();
+ }
+});
+// Keep decimal strings exact, including amounts beyond Number.MAX_SAFE_INTEGER.
+function formatVnd(value){
+ const parts=/^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value));
+ if(!parts)return esc(value);
+ const whole=parts[2].replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+ const fraction=(parts[3]||'').replace(/0+$/,'');
+ return parts[1]+whole+(fraction?','+fraction:'');
+}
+const moneyColumns=new Set(['gross','adjustments','net','balance','unit_price','price','amount','final_amount']);
+function table(title,rows){
+ if(!rows?.length)return card(title,'<p>Chưa có dữ liệu.</p>');
+ const keys=[...new Set(rows.flatMap(Object.keys))];
+ // allocated is a quantity in the BOQ ledger and money in settlement rows.
+ const money=k=>moneyColumns.has(k)||(k==='allocated'&&keys.includes('adjustments'));
+ const header=k=>'<th scope="col"'+(money(k)?' class="vnd"':'')+'>'+esc(labels[k]??k)+(money(k)?' (VND)':'')+'</th>';
+ return card(title,'<div class="scroll records" tabindex="0" role="region" aria-label="'+esc(title)+'"><table><thead><tr>'+keys.map(header).join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+keys.map(k=>{
+ return money(k)?'<td class="vnd">'+formatVnd(row[k])+'</td>':'<td>'+cell(k,row[k])+'</td>';
+ }).join('')+'</tr>').join('')+'</tbody></table></div>');
+}
+function gantt(rows){
+ if(!rows.length)return '';
+ const day=s=>Date.parse(s)/86400000;
+ const start=Math.min(...rows.map(r=>day(r.planned_start)));
+ const scale=100/(Math.max(...rows.map(r=>day(r.planned_end)))-start+1);
+ return card('Gantt · Kế hoạch dự kiến','<div class="scroll"><table><thead><tr><th>Công việc</th><th>Bắt đầu</th><th>Kết thúc</th><th>Thời gian</th></tr></thead><tbody>'+rows.map(r=>{
+ const left=(day(r.planned_start)-start)*scale,width=(day(r.planned_end)-day(r.planned_start)+1)*scale;
+ return '<tr><td>'+esc(r.boq_code)+' · '+esc(r.work)+'</td><td>'+esc(r.planned_start)+'</td><td>'+esc(r.planned_end)+'</td><td><div class="track"><div style="margin-left:'+left+'%;width:'+width+'%"></div></div></td></tr>';
+ }).join('')+'</tbody></table></div>');
+}
+function plan(rows){
+ if(!rows.length)return '';
+ return card('Điều chỉnh kế hoạch','<form id="plan"><label>Ngày bắt đầu<input type="date" name="start" required value="'+esc(rows[0].planned_start)+'"></label><div class="scroll"><table><thead><tr><th>Mã</th><th>Thứ tự</th><th>Số ngày</th></tr></thead><tbody>'+rows.map((r,j)=>'<tr><td>'+esc(r.boq_code)+'</td><td><input required type="number" min="1" max="'+rows.length+'" aria-label="Thứ tự" value="'+(j+1)+'"></td><td><input required type="number" min="1" aria-label="Số ngày" value="'+((Date.parse(r.planned_end)-Date.parse(r.planned_start))/86400000+1)+'"></td></tr>').join('')+'</tbody></table></div><button type="submit">Cập nhật kế hoạch</button></form>');
+}
+function settlementPanel({settlement,adjustments}){
+ if(!settlement)return '';
+ const {periods,...summary}=settlement;
+ const categories={tax:'Thuế',retention:'Giữ lại',advance:'Tạm ứng',other:'Khác'};
+ const options=Object.entries(categories).map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('');
+ return table('Giá trị quyết toán dự thảo',[summary])+table('Tổng hợp từng đợt',periods)+
+ table('Chứng từ điều chỉnh',adjustments.map(row=>({...row,category:categories[row.category]??row.category})))+
+ card('Ghi nhận điều chỉnh',`<form id="adjustments">
+ <p>Nhập giá trị theo chứng từ. Dùng dấu trừ cho khoản giảm và dấu chấm cho phần thập phân.</p>
+ <div class="grid">
+ <label>Khoản điều chỉnh<select name="category" required><option value="">Chọn khoản</option>${options}</select></label>
+ <label>Giá trị<input name="amount" required placeholder="Ví dụ: -150000.50"></label>
+ <label>Đợt<input name="period" required></label>
+ <label>Mã chứng từ<input name="ref" required></label>
+ </div>
+ <label><input name="confirmed" type="checkbox" required style="display:inline;width:auto"> Tôi đã đối chiếu khoản điều chỉnh với chứng từ được người có thẩm quyền xác nhận.</label>
+ <button type="submit">Lưu điều chỉnh</button>
+ </form>`);
+}
+$('#view').onsubmit=e=>{
+ e.preventDefault();
+ if(!session.can_edit)return;
+ if(['profile','checklist'].includes(e.target.id)){
+  const action=e.target.id,fields=new FormData(e.target);
+  const body=Object.fromEntries(fields);
+  if(action==='checklist'){
+   body.required=fields.getAll('required');
+   if(!body.required.length)return notice('Chọn ít nhất một loại hồ sơ để đối chiếu.');
+  }
+  return run(async()=>{
+   const p=await api('/'+encodeURIComponent(data.id)+'/'+action,body);
+   projects.selectedOptions[0].textContent=p.name;
+   openProject(p,action==='profile'?0:4);
+   notice('Đã lưu thay đổi.');
+  });
+ }
+ if(e.target.id==='adjustments'){
+  const body=Object.fromEntries(new FormData(e.target));
+  if(!body.confirmed)return notice('Cần đối chiếu chứng từ trước khi lưu.');
+  body.confirmed=true;
+  return run(async()=>{
+   openProject(await api('/'+encodeURIComponent(data.id)+'/adjustments',body),5);
+   notice('Đã lưu khoản điều chỉnh.');
+  });
+ }
+ if(e.target.id==='templates'){
+ const body=Object.fromEntries(new FormData(e.target));
+ return run(async()=>{openProject(await api('/'+data.id+'/templates',body),4);notice('Đã lưu mẫu dự thảo.')});
+ }
+ const entries=[...e.target.querySelectorAll('tbody tr')].map((tr,i)=>{
+ const [order,days]=tr.querySelectorAll('input');
+ return {code:data.schedule[i].boq_code,order:Number(order.value),days:Number(days.value)};
+ }).sort((a,b)=>a.order-b.order);
+ if(entries.some((r,i)=>r.order!==i+1))return notice('Thứ tự công việc không được trùng.');
+ const body={start:e.target.elements.start.value,sequence:entries.map(r=>r.code),durations:Object.fromEntries(entries.map(r=>[r.code,r.days]))};
+ run(async()=>{openProject(await api('/'+encodeURIComponent(data.id)+'/plan',body),2);notice('Đã cập nhật kế hoạch.')});
+};
+async function showRevisions(pid){
+ const actions={create:'Nhập dự toán',demo_project:'Tạo DEMO',record:'Ghi nhận',
+  profile:'Thông tin dự án',checklist:'Danh mục hồ sơ',customize:'Biểu mẫu',
+  reschedule:'Tiến độ',ai:'Đề xuất AI',adjust:'Điều chỉnh'};
+ try{
+  const revisions=await api('/'+pid+'/revisions');
+  if(data.id!==pid||tab!==6)return;
+  const rows=revisions.map(r=>'<tr><td>'+esc(r.revision)+'</td><td>'+esc(r.recorded)+'</td><td>'+
+   esc(r.actor)+'</td><td>'+esc(actions[r.operation]||'Bản lưu trước nâng cấp')+'</td><td><a download href="/api/'+
+   pid+'/zip?revision='+r.revision+'">Tải ZIP phiên bản '+r.revision+'</a></td></tr>');
+  $('#view').innerHTML=card('Lịch sử dự án','<p>Bộ hồ sơ được tạo lại từ dữ liệu từng phiên bản bằng mẫu xuất hiện tại. Tệp gốc giữ nguyên.</p><div class="scroll"><table><thead><tr><th>Phiên bản</th><th>Thời gian UTC</th><th>Người nhập</th><th>Thao tác</th><th>Hồ sơ</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>');
+ }catch(error){if(data.id===pid&&tab===6)$('#view').textContent=error.message}
+}
+let currentDraft=null, draftURL=null, lastChoice=null;
+function clearDraft(){
+ currentDraft?.abort();
+ if(draftURL)URL.revokeObjectURL(draftURL);
+ draftURL=null;
+}
+function automaticPanel(){
+ const panel=$('#draftPanel'), work=$('#draftCode'), type=$('#draftKind'), source=$('#draftSource');
+ const keep=lastChoice?.id===data.id?lastChoice:null;
+ work.replaceChildren(...data.register.map(row=>new Option(row.boq_code+' · '+row.work,row.boq_code)));
+ if(keep){work.value=keep.code;type.value=keep.kind}
+ if(work.selectedIndex<0)work.selectedIndex=0;
+ function update(){
+  clearDraft();
+  const code=work.value, kind=type.value;
+  lastChoice={id:data.id,code,kind,source:source.value};
+  const row=data.register.find(r=>r.boq_code===code);
+  const plan=data.schedule.find(r=>r.boq_code===code);
+  const url='/api/'+data.id+'/draft/'+kind+'.';
+  const query='?'+new URLSearchParams({code,source:source.value,version:data.recorded||''});
+  $('#draftInfo').textContent='Kế hoạch '+plan.planned_start+' → '+plan.planned_end+'   ·   '+row.planned_quantity+' '+row.unit;
+  $('#draftWord').href=url+'docx'+query;
+  $('#draftPrint').href=url+'pdf'+query;
+  $('#draftPdf').href=url+'pdf'+query;
+  $('#draftPdf').download=kind+'-'+code+'.pdf';
+  const frame=$('#draftFrame'), status=$('#draftStatus');
+  frame.hidden=true;frame.removeAttribute('src');
+  status.textContent='Đang lập dự thảo…';
+  const controller=currentDraft=new AbortController();
+  fetch(url+'pdf'+query,{signal:controller.signal}).then(async response=>{
+   if(!response.ok)throw Error((await response.json()).error||'Không lập được dự thảo.');
+   const blob=await response.blob();
+   if(controller.signal.aborted||!panel.isConnected)return;
+   draftURL=URL.createObjectURL(blob);
+   frame.src=draftURL+'#toolbar=1&view=FitH';frame.hidden=false;
+   status.textContent='Dự thảo chưa phê duyệt. Kiểm tra thông tin còn thiếu trước khi in.';
+  }).catch(err=>{if(!controller.signal.aborted)status.textContent=err.message});
+ }
+ function options(){
+  const diary=type.value==='diary';
+  const list=diary?data.diary.filter(r=>r.boq_code===work.value).map(r=>new Option(r.planned_date,r.planned_date)):
+   data.documents.filter(r=>r.boq_code===work.value&&r.request_ref).reverse().map(r=>new Option([r.request_ref,r.zone,r.request_period].filter(Boolean).join(' · '),r.document_id));
+  if(diary){
+   const dates=new Set(data.events.filter(e=>e.kind==='execution'&&e.code===work.value).map(e=>e.period));
+   const planned=new Set(list.map(o=>o.value));
+   for(const o of list)if(dates.has(o.value))o.text+=' · Đã ghi nhận';
+   for(const date of dates)if(!planned.has(date))list.push(new Option(date+' · Ngoài kế hoạch',date));
+   if(dates.size)list.find(o=>o.value===[...dates].sort().pop()).defaultSelected=true;
+  }
+  if(!diary)list.push(new Option('Theo kế hoạch, chưa có phiếu',''));
+  source.replaceChildren(...list);
+  $('#draftCaption').textContent=diary?'Ngày nhật ký':'Đợt yêu cầu và vị trí';
+  if(lastChoice?.id===data.id&&lastChoice.code===work.value&&
+     (lastChoice.kind===type.value||(lastChoice.kind!=='diary'&&!diary))&&
+     list.some(o=>o.value===lastChoice.source))source.value=lastChoice.source;
+  update();
+ }
+ work.onchange=type.onchange=options;
+ source.onchange=update;
+ options();
+}
+$('#autoOpen').onclick=()=>{render(7);$('#draftPanel').scrollIntoView({block:'start'})};
+function render(i){
+ clearDraft();
+ $('#draftPanel').hidden=i!==7;
+ if(i===7)automaticPanel();
+ tab=i;
+ const {events,rows,schedule,diary,quality,finance,contract,clauses}=data;
+ const filter=(...types)=>events.filter(e=>types.includes(e.kind));
+ document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('active',i===j));
+ record.hidden=i!==3||!session.can_edit;
+ $('#history').innerHTML=i===3?table('Lịch sử ghi nhận',events.slice().reverse()):'';
+ let html='';
+ if(i===0)html=card('Thông tin công trình',[data.building,data.section,data.contractor,data.package].filter(Boolean).map(esc).join(' · ')||esc(data.name))+'<div class="grid">'+[['Công việc',rows],['Mẫu nhật ký',diary],['Lần nghiệm thu',filter('acceptance')],['Ghi nhận thanh toán',filter('payment')]].map(([name,list])=>'<div class="card"><small>'+name+'</small><strong class="stat">'+list.length+'</strong></div>').join('')+'</div>'+gantt(schedule)+table('Ghi nhận gần nhất',events.slice(-5).reverse());
+ if(i===1)html=aiPanel(data.ai)+(data.contract_source?card('Hợp đồng gốc',cell('attachment',data.contract_source)):'')+(data.boq_source?card('Dự toán gốc',cell('attachment',data.boq_source)):'')+table('Đề xuất công việc',data.proposals)+table('Dự toán',rows.map(({price,...rest})=>rest))+table('Trích dẫn hợp đồng',clauses)+card('Nội dung hợp đồng','<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(contract)+'</div>');
+ if(i===2)html=gantt(schedule)+plan(schedule)+table('Nhật ký thực tế',filter('execution'))+table('Mẫu nhật ký theo kế hoạch',diary);
+ if(i===4)html=card('Mẫu dự thảo','<form id="templates"><div class="grid"><label>Tiêu đề phiếu<input required maxlength="140" name="request" value="'+esc(data.register[0].documents[0])+'"></label><label>Tiêu đề biên bản<input required maxlength="140" name="minutes" value="'+esc(data.register[0].documents[1])+'"></label></div><button type="submit">Lưu tiêu đề</button> <a target="_blank" rel="noopener" href="/api/'+data.id+'/preview">Xem trước PDF đã lưu ↗</a></form>')+table('Danh mục hồ sơ',data.documents)+qualityTables(quality)+table('Phiên bản hoàn công',filter('asbuilt'))+table('Vật liệu, thí nghiệm và nghiệm thu',filter('material','test','request','acceptance'));
+ if(i===5)html=settlementPanel(data)+table('Tổng hợp quyết toán dự thảo',finance)+table('Phát sinh và thanh toán theo đợt',filter('variation','eligibility','payment'));
+ if(i===6){html='<p>Đang tải lịch sử…</p>';showRevisions(data.id)}
+ if(i===0&&session.can_edit)html+=profilePanel();
+ if(i===4)html+=checklistPanel();
+ $('#view').innerHTML=html;
+ if(!session.can_edit){
+  document.querySelectorAll('#view form').forEach(form=>{
+   const preview=form.querySelector('a');
+   if(preview)form.replaceWith(preview);
+   else form.closest('.card').remove();
+  });
+  document.querySelectorAll('#view button').forEach(button=>button.remove());
+ }
+}
+function openProject(p,i=0){
+ data=p;
+ $('#intro').hidden=true;$('#workspace').hidden=false;
+ $('#title').textContent=p.name;
+ projects.value=p.id;
+ $('#singleSheet').href='/api/'+encodeURIComponent(p.id)+'/form.xlsx';
+ $('#export').href='/api/'+encodeURIComponent(p.id)+'/zip';
+ record.reset();
+ record.elements.code.replaceChildren(...p.rows.map(r=>new Option(r.code+' · '+r.description,r.code)));
+ updateQuantity();
+ render(i);
+}
+function sourceOptions(){
+ const f=record.elements, select=f.source_index;
+ const kind={acceptance:'request',eligibility:'acceptance',payment:'eligibility'}[f.kind.value];
+ select.disabled=!kind;
+ select.parentElement.hidden=!kind;
+ select.replaceChildren(new Option('Chưa liên kết dòng cụ thể',''));
+ if(!kind)return;
+ data.events.forEach((item,i)=>{
+  if(item.kind===kind && item.code===f.code.value && item.zone===f.zone.value.trim()){
+   select.add(new Option('#'+(i+1)+' · '+item.ref+' · '+item.period+' · KL '+(item.quantity||'chưa nhập'),i+1));
+  }
+ });
+}
+record.elements.code.onchange=sourceOptions;
+record.elements.zone.oninput=sourceOptions;
+function updateEvidence(){
+ const f=record.elements,required=f.concealed.checked;
+ f.review_ref.parentElement.hidden=!required;
+ f.review_ref.disabled=!required;
+ f.review_ref.required=required;
+ f.attachment.required=required;
+}
+record.elements.concealed.onchange=updateEvidence;
+function updateQuantity(){
+ const f=record.elements;
+ f.concealed.parentElement.hidden=f.kind.value!=='acceptance';
+ f.concealed.checked=false;
+ f.review_ref.value='';
+ updateEvidence();
+ sourceOptions();
+ const execution=record.elements.kind.value==='execution';
+ $('#site').hidden=!execution;
+ $('#site').querySelectorAll('input').forEach(el=>el.disabled=!execution);
+ record.elements.period.type=execution?'date':'text';
+ const box=record.elements.confirmed;
+ box.checked=false;
+ box.required=['acceptance','eligibility','payment','variation'].includes(record.elements.kind.value);
+ box.parentElement.hidden=!box.required;
+ const field=record.elements.quantity;
+ field.required=['execution','acceptance','eligibility','payment','variation'].includes(record.elements.kind.value);
+ field.parentElement.hidden=!field.required && record.elements.kind.value!=='request';
+ if(!field.required)field.value='';
+}
+record.elements.kind.onchange=updateQuantity;
+Object.entries(kinds).forEach(([k,v])=>record.elements.kind.add(new Option(v,k)));
+tabs.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>render(i);$('nav').append(b)});
+$('#new').onclick=()=>{projects.value='';$('#workspace').hidden=true;$('#intro').hidden=false;notice('')};
+async function run(fn){
+ const controls=[...document.querySelectorAll('button, #projects')];
+ controls.forEach(b=>b.disabled=true);
+ notice('Đang xử lý…');
+ try{await fn()}catch(e){notice(e.message==='Failed to fetch'?'Mất kết nối máy chủ. Kiểm tra mạng rồi thử lại.':'Lỗi: '+e.message)}
+ finally{controls.forEach(b=>b.disabled=false)}
+}
+projects.onchange=()=>run(async()=>{
+ if(!projects.value){
+  if(session.can_create)return $('#new').onclick();
+  projects.value=data?.id||'';
+  return notice('Chọn dự án được phân quyền.');
+ }
+ $('#workspace').hidden=true;
+ openProject(await api('/'+encodeURIComponent(projects.value)));notice('');
+});
+function encodeFile(file){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(reader.result.split(',')[1]);
+  reader.onerror=()=>reject(reader.error);
+  reader.readAsDataURL(file);
+ });
+}
+const docxInput=$('#docx'), contractBox=create.elements.contract;
+$('#detachDocx').onclick=()=>{
+ docxInput.value='';contractBox.readOnly=false;$('#detachDocx').hidden=true;
+ notice('Đã bỏ tệp. Chỉ văn bản được lưu khi tạo dự án.');
+};
+docxInput.onchange=()=>run(async()=>{
+ $('#detachDocx').hidden=true;
+ const file=docxInput.files[0];
+ if(!file){contractBox.readOnly=false;notice('Có thể chỉnh sửa văn bản và lưu không kèm tệp.');return}
+ if(contractBox.value && !confirm('Thay nội dung đang nhập bằng văn bản trích từ Word?')){
+  docxInput.value='';contractBox.readOnly=false;notice('Giữ văn bản hiện tại, không kèm tệp.');return;
+ }
+ docxInput.disabled=true;
+ contractBox.readOnly=true;
+ try{
+  const result=await api('/contract/preview',{content:await encodeFile(file)});
+  contractBox.value=result.text;$('#detachDocx').hidden=false;
+  notice('Đã đọc DOCX. Hãy đối chiếu nội dung bên dưới với bản gốc trước khi tạo dự án.');
+ }catch(err){docxInput.value='';contractBox.readOnly=false;throw err}
+ finally{docxInput.disabled=false}
+});
+create.onsubmit=e=>{
+ e.preventDefault();
+ const body=Object.fromEntries(new FormData(create));
+ run(async()=>{
+ body.days=Number(body.days);
+ if(!body.sheet.trim())delete body.sheet;
+ if(!body.header_row||body.header_row==='1')delete body.header_row;
+ else body.header_row=Number(body.header_row);
+ const mapping={};
+ for(const key of ['code','description','unit','quantity','unit_price']){
+  const field='map_'+key;
+  if(body[field])mapping[key]=Number(body[field]);
+  delete body[field];
+ }
+ const columns=Object.values(mapping);
+ if(columns.length){
+  if(new Set(columns).size!==5){
+   $('#columns').open=true;
+   throw Error('Cần nhập đủ năm số cột khác nhau hoặc để trống cả năm ô.');
+  }
+  body.mapping=mapping;
+ }
+ if(docxInput.files.length)body.contract_docx=await encodeFile(docxInput.files[0]);
+ body.file=await encodeFile(body.file);
+ const p=await api('',body,creationKey??=crypto.randomUUID());
+ creationKey=undefined;
+ projects.add(new Option(p.name,p.id));
+ lastChoice=null;openProject(p,7);create.reset();contractBox.readOnly=false;$('#detachDocx').hidden=true;notice('Đã lập hồ sơ theo dự toán. Chọn công việc để xem và in từng bản.');
+ });
+};
+record.onsubmit=e=>{
+ e.preventDefault();
+ const body=Object.fromEntries(new FormData(record));
+ if(body.kind==='acceptance')body.concealed=Boolean(body.concealed);
+ if(body.source_index)body.source_index=Number(body.source_index);
+ else delete body.source_index;
+ if(body.confirmed)body.confirmed=true;
+ run(async()=>{
+  const file=body.attachment;
+  delete body.attachment;
+  if(file?.name){
+   if(!/\.(pdf|png|jpe?g)$/i.test(file.name))throw Error('Chỉ nhận PDF, PNG hoặc JPEG.');
+   if(!file.size||file.size>3*1024*1024)throw Error('Tệp phải có nội dung và không vượt quá 3 MB.');
+   body.attachment={name:file.name,content:await encodeFile(file)};
+  }
+  const saved=await api('/'+encodeURIComponent(data.id),body);
+  if(body.kind==='request'||body.kind==='execution'){
+   lastChoice={id:saved.id,code:body.code,kind:body.kind==='request'?'minutes':'diary',
+    source:body.kind==='request'?saved.documents.at(-1).document_id:body.period};
+  }
+  openProject(saved,3);
+  notice('Đã lưu ghi nhận.');
+ });
+};
+$('#demo').onclick=()=>run(async()=>{
+ const p=await api('/demo',{},demoKey??=crypto.randomUUID());
+ demoKey=undefined;
+ projects.add(new Option(p.name,p.id));
+ openProject(p);
+ notice('Đã tạo dự án mẫu.');
+});
+run(async()=>{
+ session=await api('/session');
+ $('#actor').textContent=session.actor+(session.can_edit?'':' · Chỉ xem');
+ $('#new').hidden=!session.can_create;
+ $('#intro').hidden=!session.can_create;
+ const list=await api('');
+ list.forEach(p=>projects.add(new Option(p.name,p.id)));
+ if(list.length)openProject(await api('/'+encodeURIComponent(list[0].id)));
+ notice(list.length||session.can_create?'':'Chưa có dự án được phân quyền.');
+});
+</script>
+</html>

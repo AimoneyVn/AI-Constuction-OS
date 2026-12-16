@@ -11,3 +11,10 @@ project_files/
 *.pdf
 *.xlsx
 *.docx
+
+.venv/
+*.db-*
+
+# Reusable synthetic print and merge examples only.
+!templates/InHoSo.xlsx
+!templates/MauWord.docx
