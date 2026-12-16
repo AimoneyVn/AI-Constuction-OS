@@ -75,3 +75,10 @@ CREATE TRIGGER batch_no_replace BEFORE INSERT ON batch WHEN NEW.id IS NULL OR EX
 CREATE TRIGGER scope_no_replace BEFORE INSERT ON scope WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM scope WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable scope identity'); END;
 CREATE TRIGGER interface_no_replace BEFORE INSERT ON interface WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM interface WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable interface identity'); END;
 CREATE TRIGGER change_request_no_replace BEFORE INSERT ON change_request WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM change_request WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable change_request identity'); END;
+
+-- Preserve project and concealed-work identity and ownership.
+CREATE TRIGGER project_no_replace BEFORE INSERT ON project WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM project WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable project identity'); END;
+CREATE TRIGGER hidden_work_no_replace BEFORE INSERT ON hidden_work WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM hidden_work WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable hidden_work identity'); END;
+CREATE TRIGGER project_identity_update BEFORE UPDATE OF id ON project WHEN NEW.id IS NOT OLD.id BEGIN SELECT RAISE(ABORT,'immutable project identity'); END;
+CREATE TRIGGER hidden_work_ownership_update BEFORE UPDATE OF id,scope_id ON hidden_work WHEN NEW.id IS NOT OLD.id OR NEW.scope_id IS NOT OLD.scope_id BEGIN SELECT RAISE(ABORT,'immutable ownership link'); END;
+CREATE TRIGGER change_request_ownership_update BEFORE UPDATE OF id,project_id ON change_request WHEN NEW.id IS NOT OLD.id OR NEW.project_id IS NOT OLD.project_id BEGIN SELECT RAISE(ABORT,'immutable ownership link'); END;
