@@ -19,11 +19,13 @@ def _lines(project, index):
     units = {row["code"]: row["unit"] for row in project.get("rows", [])}
     metadata = project_fields(project)
     yield "Form title", f"Nhật ký thi công    /    NK-{index+1:04d}"
-    yield "Field group", f"KẾ HOẠCH    •    {day}    /    {code}"
+    phase = "NGOÀI KẾ HOẠCH" if entry.get("unplanned") else "KẾ HOẠCH"
+    yield "Field group", f"{phase}    •    {day}    /    {code}"
     for label, key in PROJECT_FIELDS:
         if metadata.get(key):
             yield "Form field", f"{label}: {metadata[key]}"
-    yield "Form field", "Công việc dự kiến: " + entry["planned_work"]
+    caption = "Công việc BOQ" if entry.get("unplanned") else "Công việc dự kiến"
+    yield "Form field", f"{caption}: {entry['planned_work']}"
     events = [(i, e) for i, e in enumerate(project.get("events", []), 1)
               if e["kind"] == "execution" and e["code"] == code and str(e.get("period")) == day]
     if not events:

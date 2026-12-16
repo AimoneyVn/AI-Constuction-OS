@@ -25,5 +25,9 @@ class Diary(unittest.TestCase):
                 self.assertNotIn("EXCLUDE", text)
                 for value in ("NK-a", "NK-b", "1.250 m²", "Đội 1", "Khu B"):
                     self.assertEqual(value in text, i == 0)
+        project["diary"][0]["unplanned"] = True
+        text = PdfReader(BytesIO(diary_bytes(project, 0, "pdf"))).pages[0].extract_text()
+        self.assertIn("NGOÀI KẾ HOẠCH", text)
+        self.assertNotIn("Công việc dự kiến", text)
         with self.assertRaises(ValueError):
             diary_bytes(project, -1, "pdf")
