@@ -118,3 +118,9 @@ BEGIN SELECT RAISE(ABORT,'immutable reviewed evidence'); END;
 CREATE TRIGGER hidden_work_review_delete BEFORE DELETE ON hidden_work
 WHEN OLD.review_ref IS NOT NULL
 BEGIN SELECT RAISE(ABORT,'immutable reviewed evidence'); END;
+
+-- Preserve drawing provenance once an execution batch references a revision.
+CREATE TRIGGER revision_source_lock BEFORE UPDATE OF source_ref,version ON revision
+WHEN (NEW.source_ref IS NOT OLD.source_ref OR NEW.version IS NOT OLD.version)
+AND EXISTS(SELECT 1 FROM batch WHERE revision_id=OLD.id)
+BEGIN SELECT RAISE(ABORT,'referenced revision is immutable'); END;

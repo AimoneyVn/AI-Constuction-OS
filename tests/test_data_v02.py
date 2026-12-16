@@ -192,3 +192,19 @@ class DataTests(unittest.TestCase):
                 self.db.execute(statement)
         self.assertEqual(self.db.execute("SELECT * FROM hidden_work").fetchall(),
                          [('h','s','demo','review')])
+
+    def test_referenced_revision_preserves_provenance(self):
+        self.add('e','executed',10)
+        for statement in (
+            "UPDATE revision SET source_ref='other' WHERE id='r'",
+            "UPDATE revision SET version='1' WHERE id='r'",
+            "UPDATE OR REPLACE revision SET version='1' WHERE id='r'",
+        ):
+            with self.subTest(statement=statement):
+                with self.assertRaisesRegex(sqlite3.IntegrityError,'referenced revision'):
+                    self.db.execute(statement)
+        self.assertEqual(self.db.execute("SELECT source_ref,version FROM revision WHERE id='r'").fetchone(),('synthetic','0'))
+        self.db.execute("UPDATE revision SET version='0' WHERE id='r'")
+        self.db.execute("INSERT INTO revision VALUES('new','p','synthetic','1')")
+        self.db.execute("UPDATE revision SET version='2' WHERE id='new'")
+        self.assertEqual(self.db.execute("SELECT version FROM revision WHERE id='new'").fetchone(),('2',))
