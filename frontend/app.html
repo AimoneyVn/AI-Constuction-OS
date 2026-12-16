@@ -256,7 +256,7 @@ function plan(rows){
 function settlementPanel({settlement,adjustments}){
  if(!settlement)return '';
  const {periods,...summary}=settlement;
- const categories={tax:'Thuế',retention:'Giữ lại',advance:'Tạm ứng',other:'Khác'};
+ const categories={tax:'Thuế',retention:'Giữ lại',advance:'Tạm ứng',recovery:'Thu hồi tạm ứng (âm)',deduction:'Giảm trừ (âm)',other:'Khác'};
  const options=Object.entries(categories).map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('');
  return table('Giá trị quyết toán dự thảo',[summary])+table('Tổng hợp từng đợt',periods)+
  table('Chứng từ điều chỉnh',adjustments.map(row=>({...row,category:categories[row.category]??row.category})))+
