@@ -508,6 +508,41 @@ def one_draft(pid: int, kind: str, ext: str, code: str, source: str = "", versio
         "X-Content-Type-Options": "nosniff"})
 
 
+@app.get("/api/{pid}/batch.zip")
+def batch_drafts(pid: int, indices: str, version: str):
+    """Export paired plan drafts in BOQ order from one version, never infer a request."""
+    p = project(pid)
+    if not version or version != p.get("recorded"):
+        return error("Dự án đã thay đổi. Tải lại và kiểm tra lựa chọn.", 409)
+    parts = indices.split(",")
+    rows = p["register"]
+    if len(parts) > len(rows) or any(
+        not s.isascii() or not s.isdecimal() or len(s) > 8 for s in parts
+    ):
+        raise ValueError("Danh sách công việc không hợp lệ")
+    positions = {int(s) for s in parts}
+    if len(positions) != len(parts) or max(positions) >= len(rows):
+        raise ValueError("Công việc trùng hoặc ngoài dự toán")
+    codes = {rows[i]["boq_code"] for i in positions}
+    docs = [d for d in p["documents"] if not d.get("request_ref") and d["boq_code"] in codes]
+    from collections import Counter
+    if Counter(d["boq_code"] for d in docs) != Counter({code: 2 for code in codes}):
+        raise ValueError("Thiếu hoặc trùng mẫu phiếu và biên bản")
+    content = BytesIO()
+    with TemporaryDirectory() as tmp, ZipFile(content, "w", ZIP_DEFLATED) as archive:
+        for ext, export in (("pdf", export_pdf), ("docx", export_docx)):
+            path = Path(tmp) / ("Du-thao-ke-hoach." + ext)
+            export(dict(p, documents=docs), path)
+            archive.write(path, path.name)
+        archive.writestr("Doi-chieu.json", json.dumps(dict(
+            project=p["name"], version=version,
+            codes=[rows[i]["boq_code"] for i in sorted(positions)],
+            checklists=[c for c in p.get("checklists", []) if c["code"] in codes]
+        ), ensure_ascii=False, indent=2))
+    return Response(content.getvalue(), media_type="application/zip", headers={
+        "Content-Disposition": f"attachment; filename=Du-thao-{pid}-{len(codes)}.zip"})
+
+
 @app.get("/api/{pid}/form.xlsx")
 def single_sheet(pid: int):
     return Response(workbook_bytes(project(pid)),

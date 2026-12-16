@@ -29,3 +29,10 @@ EXCEL EDITION THỬ NGHIỆM • Windows x64, Microsoft Excel desktop
    lỗi 409 yêu cầu mở lại Excel.cmd và đối chiếu thủ công. Không ghi đè tự động.
 7. Nếu máy chặn PowerShell, dùng web và liên hệ quản trị viên. Không tắt chính sách bảo mật.
    Cầu nối chưa kiểm thử trên Excel thật. Chưa hỗ trợ chế độ OS_USERS.
+
+RÀ SOÁT NHANH THEO NHÓM TRÊN WEB
+Trong Hồ sơ tự động, mở Rà soát và xuất nhiều công việc. Với DEMO-100, gõ CV05,
+bấm Chọn kết quả, kiểm tra 10 mã rồi Tải Word và PDF. Giải nén để in 20 dự thảo.
+Lọc Còn thiếu theo danh mục sau khi đặt yêu cầu từng vị trí trong Chất lượng.
+Chưa lập danh mục nghĩa là chưa biết phải kiểm tra những gì. Đổi bộ lọc sẽ bỏ chọn.
+Gói nhóm chỉ dùng kế hoạch BOQ. Muốn in đúng đợt thực tế, chọn từng mã, đợt và vị trí.

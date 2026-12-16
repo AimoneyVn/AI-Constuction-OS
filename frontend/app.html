@@ -100,6 +100,19 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 <nav></nav>
 <section class="card" id="draftPanel" hidden>
 <h2>Hồ sơ tự động</h2>
+<details id="batch">
+<summary style="cursor:pointer;color:#006c60;font-weight:700;padding-bottom:14px">Rà soát và xuất nhiều công việc</summary>
+<p>Mỗi mã có một phiếu và một biên bản theo kế hoạch. Để in theo đợt hoặc vị trí cụ thể, dùng phần xem trước từng mã bên dưới.</p>
+<div class="grid">
+<label>Tìm mã hoặc tên công việc<input type="search" id="batchSearch" placeholder="Ví dụ CV052 hoặc bê tông"></label>
+<label>Đối chiếu theo vị trí<select id="batchFilter"><option value="all">Tất cả công việc</option><option value="missing">Còn thiếu theo danh mục</option><option value="unknown">Chưa lập danh mục</option><option value="present">Đã ghi nhận đủ mục yêu cầu</option></select></label>
+</div>
+<div class="row"><button id="batchAll">Chọn kết quả</button><button id="batchNone">Bỏ chọn</button><strong id="batchCount" aria-live="polite"></strong></div>
+<div id="batchRows" style="max-height:270px;overflow:auto;margin:12px 0;border-block:1px solid #dde5ea"></div>
+<p>Ghi nhận đủ mục chưa có nghĩa là đã nghiệm thu. Đổi bộ lọc sẽ bỏ lựa chọn cũ.</p>
+<div class="row" style="margin-bottom:22px"><button class="action" id="batchExport" disabled>Tải Word và PDF</button><span id="batchStatus" role="status"></span></div>
+</details>
+
 <div class="grid">
 <label>Công việc<select id="draftCode"></select></label>
 <label>Hồ sơ<select id="draftKind"><option value="minutes">Biên bản nghiệm thu</option><option value="request">Phiếu yêu cầu nghiệm thu</option><option value="diary">Nhật ký thi công</option></select></label>
@@ -330,7 +343,66 @@ function clearDraft(){
  if(draftURL)URL.revokeObjectURL(draftURL);
  draftURL=null;
 }
+function batchPanel(){
+ const search=$('#batchSearch'), filter=$('#batchFilter'), list=$('#batchRows');
+ const status=$('#batchStatus'), button=$('#batchExport');
+ const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d');
+ const project=data;
+ const entries=project.register.map((r,i)=>{
+  const checks=(project.checklists||[]).filter(c=>c.code===r.boq_code);
+  const gaps=checks.filter(c=>c.missing.length);
+  const state=!checks.length?'unknown':gaps.length?'missing':'present';
+  const note=gaps.length?gaps.map(c=>c.zone+' · Thiếu '+c.missing.map(k=>kinds[k]??k).join(', ')).join(' | '):
+   checks.length?'Đã ghi nhận đủ mục tại '+checks.length+' vị trí':'Chưa lập danh mục';
+  return {i,state,note,title:r.boq_code+' · '+r.work};
+ });
+ search.value='';filter.value='all';
+ const selected=()=>Array.from(list.querySelectorAll('input:checked'),el=>el.value);
+ function count(){
+  const n=selected().length;
+  $('#batchCount').textContent='Đã chọn '+n+'/'+list.childElementCount+' mã · '+(2*n)+' dự thảo';
+  button.disabled=!n;status.textContent='';
+ }
+ function show(){
+  const q=normalize(search.value.trim());
+  list.replaceChildren();
+  for(const e of entries){
+   if((filter.value!=='all'&&filter.value!==e.state)||!normalize(e.title).includes(q))continue;
+   const line=document.createElement('label');
+   line.style.cssText='display:flex;gap:10px;align-items:center;padding:10px;margin:0;border-bottom:1px solid #edf1f4;cursor:pointer';
+   line.innerHTML='<input style="width:auto;margin:0" type="checkbox" value="'+e.i+'"><span>'+esc(e.title)+'<br><small style="color:'+(e.state==='missing'?'#a13e11':'#526677')+'">'+esc(e.note)+'</small></span>';
+   list.append(line);
+  }
+  if(!list.childElementCount)list.textContent='Không có công việc phù hợp.';
+  count();
+ }
+ search.oninput=filter.onchange=show;list.onchange=count;
+ $('#batchAll').onclick=()=>{for(const el of list.querySelectorAll('input'))el.checked=true;count()};
+ $('#batchNone').onclick=show;
+ button.onclick=async()=>{
+  const ids=selected();
+  if(!ids.length)return;
+  const controls=[button,search,filter,$('#batchAll'),$('#batchNone'),...list.querySelectorAll('input')];
+  controls.forEach(el=>el.disabled=true);
+  status.textContent='Đang tạo '+ids.length*2+' dự thảo…';
+  try{
+   const query=new URLSearchParams({indices:ids.join(','),version:project.recorded});
+   const response=await fetch('/api/'+project.id+'/batch.zip?'+query);
+   if(!response.ok)throw Error((await response.json()).error||'Không thể xuất.');
+   const file=await response.blob();
+   if(data!==project||button.onclick!==send)return;
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(file);a.download='Du-thao-'+project.id+'-'+ids.length+'-ma.zip';
+   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+   status.textContent='Đã tạo '+ids.length+' cặp phiếu và biên bản. Kiểm tra trước khi in.';
+  }catch(err){if(button.onclick===send)status.textContent=err.message}
+  finally{controls.forEach(el=>el.disabled=false);if(button.onclick!==send)button.disabled=!selected().length}
+ };
+ const send=button.onclick;
+ show();
+}
 function automaticPanel(){
+ batchPanel();
  const panel=$('#draftPanel'), work=$('#draftCode'), type=$('#draftKind'), source=$('#draftSource');
  const keep=lastChoice?.id===data.id?lastChoice:null;
  work.replaceChildren(...data.register.map(row=>new Option(row.boq_code+' · '+row.work,row.boq_code)));

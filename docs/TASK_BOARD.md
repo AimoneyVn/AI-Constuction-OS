@@ -17,3 +17,7 @@ Trạng thái hiện tại theo [ma trận kiểm chứng](PHASE1_MATRIX.md). B�
 - Excel.cmd dùng COM + API, chỉ sửa thông tin dự án, kiểm soát phiên bản với web. Xem scripts/offline/HUONG-DAN.txt.
 - Tiếp theo thử COM trên Windows 10/11 có Excel x64, kiểm tra xung đột hai cửa sổ và in A4. Kiểm tra CI đúng SHA trước khi dùng.
 - Còn mở liên thông sổ V0.2 với snapshot, nhập nhiều tệp DOC/PDF và chứng từ thực tế, nhiều gói, mẫu tùy chỉnh và bộ lọc, kiểm định bảo mật, kiểm thử Ollama thật, nghiệm thu chuyên môn. Chỉ dùng DEMO. Chưa phát hành.
+
+## Rà soát và xuất nhóm trên web
+- 175 kiểm thử đạt trên Linux. Chromium pilot100 tìm CV05, chọn CV050–CV059, tải một ZIP, đọc lại 20 trang PDF và Word. Chặn trùng, ngoài phạm vi và phiên bản cũ.
+- Chỉ xuất mẫu kế hoạch. Tiếp theo kiểm chứng thời gian với người lập hồ sơ, thử lọc nhiều đợt thực tế và kiểm tra Excel desktop. Chưa có số đo năng suất thực địa.
