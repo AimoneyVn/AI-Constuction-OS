@@ -20,5 +20,11 @@ def build_dossier(rows, contract_ref, sequence, start, durations):
                 evidence_ref=None, reviewer=None, status="draft"))
     return dict(register=register, schedule=schedule,
                 diary=diary_forms(schedule), documents=documents,
-                missing_quality=missing_quality_fields(documents),
-                invalid_quality=invalid_quality_quantities(documents))
+                **review_quality(documents))
+
+
+def review_quality(documents):
+    """Recompute draft diagnostics after data entry; never approve records."""
+    records = list(documents)
+    return dict(missing_quality=missing_quality_fields(records),
+                invalid_quality=invalid_quality_quantities(records))
