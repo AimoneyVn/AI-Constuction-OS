@@ -31,6 +31,8 @@ from src.modules.dossier_pdf import export_pdf
 from src.modules.dossier_pipeline import build_dossier
 from src.modules.dossier_xlsx import export_xlsx
 from src.modules.print_plan import plan_pdfs
+from src.modules.single_form import workbook_bytes
+from src.modules.mail_template import template_bytes
 from src.modules.final_account import summarize
 from src.modules.forms import apply_forms
 from src.modules.proposals import propose
@@ -477,6 +479,20 @@ def preview(pid: int):
         export_pdf(project, path)
         return Response(path.read_bytes(), media_type="application/pdf",
                         headers={"Content-Disposition": "inline; filename=draft.pdf"})
+
+
+@app.get("/api/{pid}/form.xlsx")
+def single_sheet(pid: int):
+    return Response(workbook_bytes(project(pid)),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": "attachment; filename=InHoSo.xlsx"})
+
+
+@app.get("/mail-template.docx")
+def mail_template():
+    return Response(template_bytes(),
+                    media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": "attachment; filename=MauWord.docx"})
 
 
 @app.get("/api/{pid}/zip")

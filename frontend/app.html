@@ -96,7 +96,7 @@ th{background:#edf3f6;position:sticky;top:0;white-space:nowrap}
 <button type="submit">Tạo dự án</button>
 </form></section>
 <section id="workspace" hidden>
-<div class="row"><h1 id="title" style="margin-right:auto"></h1><a class="action" id="export" download>Tải hồ sơ ZIP ↓</a></div>
+<div class="row"><h1 id="title" style="margin-right:auto"></h1><a class="action" id="singleSheet" download>In từng mã Excel ↓</a><a href="/mail-template.docx" download>Mẫu trộn Word ↓</a><a class="action" id="export" download>Tải hồ sơ ZIP ↓</a></div>
 <nav></nav>
 <div id="view"></div>
 <form id="record" class="card" hidden>
@@ -340,6 +340,7 @@ function openProject(p,i=0){
  $('#intro').hidden=true;$('#workspace').hidden=false;
  $('#title').textContent=p.name;
  projects.value=p.id;
+ $('#singleSheet').href='/api/'+encodeURIComponent(p.id)+'/form.xlsx';
  $('#export').href='/api/'+encodeURIComponent(p.id)+'/zip';
  record.reset();
  record.elements.code.replaceChildren(...p.rows.map(r=>new Option(r.code+' · '+r.description,r.code)));

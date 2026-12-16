@@ -40,3 +40,7 @@ Workflow Windows Offline dựng gói độc lập từ Python 3.12.10 nhúng x64
 - python -m tests.pilot100 nhập XLSX và DOCX bằng Chromium, tải ZIP và đối chiếu SQLite qua API sau khi khởi động lại. Đã đối chiếu 100 mã, dòng nguồn, lượng, giá, 200 hồ sơ dự thảo và 100 ngày trống dữ liệu thực tế. Tổng giá trị BOQ giả lập 3.272.269.500 VND.
 - Đã render và đo khung chữ PDF 310 trang của bộ tra cứu. Gồm 5 trang danh mục, 5 trang tiến độ, 200 trang phiếu và biên bản, 100 trang nhật ký. Không thấy khung chữ vượt trang hoặc chồng nhau trên 3 điểm mỗi chiều. Chưa kiểm chứng máy in hoặc phân trang Microsoft Word. Chỉ dùng thử, không có phê duyệt.
 - Hướng dẫn trong README. Kịch bản CI tạo riêng PDF liên kết theo bố cục cố định DEMO-100. Dự án thông thường nhận Excel, biểu mẫu, các PDF in-a4 trong ZIP ứng dụng. Bước tiếp theo kiểm tra biểu mẫu với tài liệu nghiệp vụ và bản in thật.
+
+## In từng mã và trộn thư
+
+Giao diện có hai đường tải độc lập với ZIP tại /api/{pid}/form.xlsx và /mail-template.docx. Excel có hai trang In, DuLieu. B4 chọn mã và E4 chọn mẫu. Hướng dẫn tại templates/README.md. Đã đối chiếu 300 lựa chọn bằng Aspose.Cells với bộ DEMO, kiểm tra 13 trường Word bằng python-docx. Chưa có bản mẫu nghiệp vụ gốc để so hoặc thử bằng Microsoft Office trên máy người dùng.
