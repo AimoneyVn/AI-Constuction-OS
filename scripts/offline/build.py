@@ -68,6 +68,8 @@ def build(out):
         subprocess.run([sys.executable, "-m", "src.demo", str(folder / "samples")], cwd=ROOT, check=True)
         subprocess.run([sys.executable, "-m", "src.demo100", str(folder / "samples" / "DEMO-100")],
                        cwd=ROOT, check=True)
+        for name in ("Excel.cmd", "Excel.ps1"):
+            shutil.copyfile(HERE / name, folder / name)
         shutil.copyfile(HERE / "HUONG-DAN.txt", folder / "HUONG-DAN.txt")
         (folder / "version.txt").write_text(commit, encoding="ascii")
         with ZipFile(dest, "x", ZIP_DEFLATED) as bundle:

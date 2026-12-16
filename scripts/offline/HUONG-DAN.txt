@@ -16,3 +16,16 @@ Tạo dự án mới, chọn samples\DEMO-100\BOQ-100.xlsx và Hop-dong.docx tro
 
 HỒ SƠ TỰ ĐỘNG
 Sau khi nhập dự toán và hợp đồng, ứng dụng tự mở bản dự thảo đầu tiên. Với dự án đã lưu, nhấn Hồ sơ tự động. Chọn công việc và loại hồ sơ. Nếu đã có phiếu yêu cầu, kiểm tra đợt và vị trí. Nhật ký lấy các dòng thực hiện cùng mã và ngày, kể cả ngày ngoài kế hoạch. Mở để in hoặc tải riêng Word/PDF. Không cần kết nối dữ liệu bằng Word. Chọn Tải hồ sơ ZIP chỉ khi cần toàn bộ.
+
+EXCEL EDITION THỬ NGHIỆM • Windows x64, Microsoft Excel desktop
+1. Giải nén toàn bộ vào thư mục có quyền ghi. Chạy ConstructionOS.exe, giữ cửa sổ mở.
+2. Tạo dự án trên web. Để thử 100 mã, chọn BOQ và hợp đồng trong samples/DEMO-100.
+3. Chạy Excel.cmd, nhập ID theo danh sách. Dùng cấu hình ngoại tuyến mặc định, một người dùng.
+4. Trong Excel sửa B1:B5, nhấn Enter, trở về cửa sổ lệnh và nhập L để lưu.
+5. Chọn các dòng từ hàng 8, dùng Ctrl để chọn nhiều vùng. Nhập X xem PDF đầu tiên
+   hoặc B tải phiếu và biên bản PDF, Word trong Documents. Dùng Ctrl+P trong PDF để in A4.
+   Xuất dùng dữ liệu đã lưu. Không sắp xếp, di chuyển hoặc bỏ bảo vệ bảng.
+6. Nhập Q, đóng bảng sau khi lưu qua L. Save As chỉ lưu bản sao. Khi web đổi dữ liệu,
+   lỗi 409 yêu cầu mở lại Excel.cmd và đối chiếu thủ công. Không ghi đè tự động.
+7. Nếu máy chặn PowerShell, dùng web và liên hệ quản trị viên. Không tắt chính sách bảo mật.
+   Cầu nối chưa kiểm thử trên Excel thật. Chưa hỗ trợ chế độ OS_USERS.

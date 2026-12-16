@@ -10,3 +10,10 @@ Trạng thái hiện tại theo [ma trận kiểm chứng](PHASE1_MATRIX.md). B�
 | 08 | Đối chiếu theo vị trí, nhiều đợt, phát sinh và điều chỉnh giá trị | Đơn giá phát sinh riêng, phân bổ điều chỉnh theo mã |
 | 09, 10 | Giao diện Việt, xuất hàng loạt dự thảo trong ZIP | Mẫu bố cục tùy chỉnh, xuất riêng từng tệp |
 | 11, 12 | Unittest, Chromium, Docker, GitHub Actions | Kiểm định bảo mật độc lập, thử phục hồi dữ liệu, nghiệm thu người dùng |
+
+## Checkpoint integration/excel-vn từ 0fa2079
+- Nền 139 test. Sau tích hợp 174 test, Chromium browser và pilot100, mypy đạt trên Linux.
+- Đã đối chiếu f589391 và 85a0c07, tiếp nhận kiểm thử định danh, kiểm tra BOQ và chẩn đoán bản nháp. Review f9b3ecb dành riêng cho phiên bản cũ.
+- Excel.cmd dùng COM + API, chỉ sửa thông tin dự án, kiểm soát phiên bản với web. Xem scripts/offline/HUONG-DAN.txt.
+- Tiếp theo thử COM trên Windows 10/11 có Excel x64, kiểm tra xung đột hai cửa sổ và in A4. Kiểm tra CI đúng SHA trước khi dùng.
+- Còn mở liên thông sổ V0.2 với snapshot, nhập nhiều tệp DOC/PDF và chứng từ thực tế, nhiều gói, mẫu tùy chỉnh và bộ lọc, kiểm định bảo mật, kiểm thử Ollama thật, nghiệm thu chuyên môn. Chỉ dùng DEMO. Chưa phát hành.

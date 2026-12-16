@@ -149,7 +149,12 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
 
 
+class StaleProfile(Exception):
+    pass
+
+
 class Profile(Input):
+    expected_version: str | None = Field(default=None, min_length=1)
     name: str = Field(min_length=1, max_length=160)
     building: str = ""
     section: str = ""
@@ -353,10 +358,15 @@ def demo_project(request: Request):
 @app.post("/api/{pid}/profile")
 def profile(pid: int, data: Profile, request: Request):
     def update(p):
+        if data.expected_version is not None and data.expected_version != p.get("recorded"):
+            raise StaleProfile
         if p.get("demo") and "DEMO" not in data.name.upper():
             raise ValueError("Dự án mẫu phải giữ nhãn DEMO")
-        return apply_forms(p | data.model_dump() | stamp(request))
-    return store.update(pid, update)
+        return apply_forms(p | data.model_dump(exclude={"expected_version"}) | stamp(request))
+    try:
+        return store.update(pid, update)
+    except StaleProfile:
+        return error("Dự án đã thay đổi. Tải lại trước khi lưu.", 409)
 
 
 @app.post("/api/{pid}/checklist")

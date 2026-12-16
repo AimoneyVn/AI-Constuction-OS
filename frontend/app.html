@@ -197,7 +197,7 @@ function qualityTables(scopes){
  }).join('');
 }
 function aiPanel(ai){
- const intro=card('Phân tích với Ollama','<p>Tùy chọn này cần mô hình cục bộ. Kiểm tra từng đề xuất với hồ sơ nguồn trước khi sử dụng.</p><button id="analyze">Phân tích bằng AI</button>');
+ const intro=card('Phân tích với Ollama','<p>Nếu không kết nối được Ollama, ứng dụng dùng quy tắc ngoại tuyến. Kiểm tra từng đề xuất với hồ sơ nguồn trước khi sử dụng.</p><button id="analyze">Phân tích bằng AI</button>');
  if(!ai?.model)return intro;
  return intro+card('Trình tự đề xuất · '+esc(ai.model),'<p>'+ai.sequence.map(esc).join(' → ')+'</p><button id="prefill">Điền vào kế hoạch để xem xét</button>')+
  table('Điều khoản do AI trích dẫn',ai.clauses)+table('Đề xuất của AI',ai.proposals);
@@ -278,6 +278,7 @@ $('#view').onsubmit=e=>{
  if(['profile','checklist'].includes(e.target.id)){
   const action=e.target.id,fields=new FormData(e.target);
   const body=Object.fromEntries(fields);
+  if(e.target.id==='profile')body.expected_version=data.recorded;
   if(action==='checklist'){
    body.required=fields.getAll('required');
    if(!body.required.length)return notice('Chọn ít nhất một loại hồ sơ để đối chiếu.');
