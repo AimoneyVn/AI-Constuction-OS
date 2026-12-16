@@ -4,7 +4,7 @@ from datetime import date
 from decimal import Decimal
 import unittest
 
-from src.modules.dossier_pipeline import build_dossier
+from src.modules.dossier_pipeline import build_dossier, review_quality
 from src.modules.quality_missing import missing_quality_fields, REQUIRED_FIELDS
 
 
@@ -43,3 +43,23 @@ class QualityMissingTests(unittest.TestCase):
 
     def test_empty_input(self):
         self.assertEqual(missing_quality_fields([]), [])
+
+    def test_recheck_after_data_entry(self):
+        doc = dict(document_id="DEMO-1", contract_ref="DEMO-CONTRACT",
+                   boq_code="DEMO-A", status="draft")
+        self.assertTrue(review_quality([doc])["missing_quality"])
+        doc.update(inspection_date=date(2026, 1, 1),
+                   actual_quantity=Decimal("2"), accepted_quantity=Decimal("3"),
+                   evidence_ref="DEMO-EVIDENCE", reviewer="DEMO-REVIEWER")
+        before = deepcopy(doc)
+        report = review_quality(iter([doc]))
+        self.assertEqual(report["missing_quality"], [])
+        self.assertEqual(report["invalid_quality"][0]["errors"],
+                         ("accepted_exceeds_actual",))
+        self.assertEqual(doc, before)
+        doc["accepted_quantity"] = Decimal("1")
+        self.assertEqual(review_quality([doc]),
+                         dict(missing_quality=[], invalid_quality=[]))
+        self.assertEqual(doc["status"], "draft")
+        self.assertEqual(review_quality([]),
+                         dict(missing_quality=[], invalid_quality=[]))
