@@ -48,4 +48,6 @@ def apply_forms(project):
         blank.append(dict(plans[event["code"]], document_id=f"YC-{index:05d}",
                           zone=event["zone"], request_ref=event["ref"],
                           request_period=event["period"], requested_quantity=qty or None))
+    from .dossier_pipeline import review_quality
+    project.update(review_quality(project["documents"]))
     return project

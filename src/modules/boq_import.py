@@ -125,6 +125,10 @@ def _records(rows, columns):
             if index not in cells:
                 raise ValueError(f"Missing {field} at row {number}")
             cell = cells[index]
+            if cell["data_type"] in ("f", "e"):
+                raise ValueError(f"Invalid {field} at row {number}: Formula or Excel error")
+            if cell["data_type"] == "b":
+                raise ValueError(f"Invalid {field} at row {number}: Invalid boolean")
             if cell["data_type"] not in ("n", "s") or str(cell["value"]).lstrip().startswith("="):
                 raise ValueError(f"Invalid {field} at row {number}")
             record[field] = cell["value"]

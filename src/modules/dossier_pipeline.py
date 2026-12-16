@@ -1,4 +1,6 @@
 """Phase 1 draft dossier pipeline, with no inferred actuals or approvals."""
+from src.modules.quality_missing import missing_quality_fields
+from src.modules.quality_validation import invalid_quality_quantities
 from src.modules.inspection_plan import build_register
 from src.modules.dossier_schedule import build_schedule, diary_forms
 
@@ -17,4 +19,12 @@ def build_dossier(rows, contract_ref, sequence, start, durations):
                 inspection_date=None, actual_quantity=None, accepted_quantity=None,
                 evidence_ref=None, reviewer=None, status="draft"))
     return dict(register=register, schedule=schedule,
-                diary=diary_forms(schedule), documents=documents)
+                diary=diary_forms(schedule), documents=documents,
+                **review_quality(documents))
+
+
+def review_quality(documents):
+    """Recompute draft diagnostics after data entry; never approve records."""
+    records = list(documents)
+    return dict(missing_quality=missing_quality_fields(records),
+                invalid_quality=invalid_quality_quantities(records))

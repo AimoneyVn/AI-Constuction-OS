@@ -95,6 +95,8 @@ def analyze_project(project):
         if data.get("done") is not True or data.get("done_reason") == "length":
             raise ValueError
         review = Review.model_validate_json(data["response"])
+    except httpx.ConnectError:
+        return offline_review(project)
     except httpx.HTTPError as exc:
         raise ValueError("Không thể gọi Ollama cục bộ, kiểm tra dịch vụ và mô hình") from exc
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
@@ -104,3 +106,38 @@ def analyze_project(project):
         if proposal.reason.strip().casefold() in {line.strip().casefold() for line in lines}:
             proposal.reason = "Chưa có lý do kỹ thuật riêng, cần kiểm tra trình tự."
     return {"model": model, **review.model_dump()}
+
+
+def offline_review(project):
+    """Use the same review schema without claiming model inference."""
+    import re
+    from graphlib import TopologicalSorter
+    from unicodedata import normalize
+    from src.modules.contract import analyze
+    from src.modules.proposals import propose
+
+    rows = project["rows"]
+    proposals = propose(rows)
+    graph: TopologicalSorter[str] = TopologicalSorter()
+    checks = {
+        "cốt thép": "chứng chỉ lô thép, thử kéo và ảnh trước khi che khuất",
+        "bê tông": "phiếu giao, cấp phối và kết quả nén mẫu",
+        "chống thấm": "lô vật liệu, thử kín và ảnh trước khi che khuất",
+        "ống": "chứng từ ống, thử kín và kiểm tra phần bị che khuất",
+        "đầm": "nguồn vật liệu và kết quả kiểm tra độ chặt",
+    }
+    for row, item in zip(rows, proposals):
+        code, before = item["code"], item["predecessor"]
+        graph.add(code, *([before] if before else []))
+        label = f"BOQ {code}"
+        if row.get("source_sheet") and row.get("source_row"):
+            label = f'BOQ {row["source_sheet"]}, dòng {row["source_row"]}'
+        description = " ".join(normalize("NFC", row["description"]).casefold().split())
+        hints = [f"«{term}» – {hint}" for term, hint in checks.items()
+                 if re.search(r"(?<!\w)" + term + r"(?!\w)", description)]
+        details = " / ".join(hints) or "phạm vi và căn cứ nghiệm thu"
+        item["reason"] = f'{label}. {item["reason"]}. Xem xét phiếu yêu cầu, biên bản và {details}.'
+    review = Review(clauses=analyze(project["contract"]), proposals=proposals,
+                    sequence=list(graph.static_order()))
+    _check(review, project["contract"].splitlines(), [row["code"] for row in rows])
+    return {"model": "Quy tắc ngoại tuyến (không kết nối được Ollama)", **review.model_dump()}
