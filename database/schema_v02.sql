@@ -65,3 +65,13 @@ CREATE TRIGGER event_no_replace BEFORE INSERT ON event WHEN NEW.id IS NULL OR EX
 CREATE TRIGGER variation_no_replace BEFORE INSERT ON approved_quantity_variation WHEN EXISTS(SELECT 1 FROM approved_quantity_variation WHERE id=NEW.id OR (boq_id=NEW.boq_id AND change_id=NEW.change_id)) BEGIN SELECT RAISE(ABORT,'immutable variation identity'); END;
 
 CREATE TRIGGER boq_no_replace BEFORE INSERT ON boq WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM boq WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable BOQ identity'); END;
+
+-- Protect historical ownership and approved change identity before conflict resolution.
+CREATE TRIGGER location_no_replace BEFORE INSERT ON location WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM location WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable location identity'); END;
+CREATE TRIGGER contract_no_replace BEFORE INSERT ON contract WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM contract WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable contract identity'); END;
+CREATE TRIGGER revision_no_replace BEFORE INSERT ON revision WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM revision WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable revision identity'); END;
+CREATE TRIGGER package_no_replace BEFORE INSERT ON package WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM package WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable package identity'); END;
+CREATE TRIGGER batch_no_replace BEFORE INSERT ON batch WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM batch WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable batch identity'); END;
+CREATE TRIGGER scope_no_replace BEFORE INSERT ON scope WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM scope WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable scope identity'); END;
+CREATE TRIGGER interface_no_replace BEFORE INSERT ON interface WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM interface WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable interface identity'); END;
+CREATE TRIGGER change_request_no_replace BEFORE INSERT ON change_request WHEN NEW.id IS NULL OR EXISTS(SELECT 1 FROM change_request WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'immutable change_request identity'); END;
