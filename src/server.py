@@ -509,13 +509,16 @@ def one_draft(pid: int, kind: str, ext: str, code: str, source: str = "", versio
 
 
 @app.get("/api/{pid}/batch.zip")
-def batch_drafts(pid: int, indices: str, version: str):
-    """Export paired plan drafts in BOQ order from one version, never infer a request."""
+def batch_drafts(pid: int, indices: str, version: str, mode: str = "plan"):
+    """Resolve every selection against the same immutable snapshot."""
     p = project(pid)
     if not version or version != p.get("recorded"):
         return error("Dự án đã thay đổi. Tải lại và kiểm tra lựa chọn.", 409)
     parts = indices.split(",")
-    rows = p["register"]
+    if mode not in ("plan", "requests"):
+        raise ValueError("Nguồn hồ sơ không hợp lệ")
+    issued = mode == "requests"
+    rows = ([d for d in p["documents"] if d.get("request_ref")] if issued else p["register"])
     if len(parts) > len(rows) or any(
         not s.isascii() or not s.isdecimal() or len(s) > 8 for s in parts
     ):
@@ -523,26 +526,42 @@ def batch_drafts(pid: int, indices: str, version: str):
     positions = {int(s) for s in parts}
     if len(positions) != len(parts) or max(positions) >= len(rows):
         raise ValueError("Công việc trùng hoặc ngoài dự toán")
-    codes = {rows[i]["boq_code"] for i in positions}
-    docs = [d for d in p["documents"] if not d.get("request_ref") and d["boq_code"] in codes]
-    from collections import Counter
-    if Counter(d["boq_code"] for d in docs) != Counter({code: 2 for code in codes}):
+    selected = [rows[i] for i in sorted(positions)]
+    codes = {r["boq_code"] for r in selected}
+    scopes = {(r["boq_code"], r["zone"]) for r in selected} if issued else set()
+    plans = [d for d in p["documents"] if not d.get("request_ref") and d["boq_code"] in codes]
+    templates = {(d["boq_code"], d["document_id"].split("-")[-1]): d for d in plans}
+    if len(plans) != 2 * len(codes) or any(
+        (code, suffix) not in templates for code in codes for suffix in ("1", "2")
+    ):
         raise ValueError("Thiếu hoặc trùng mẫu phiếu và biên bản")
+    docs = []
+    if issued:
+        for row in selected:
+            template = templates[row["boq_code"], "1"]
+            docs.extend([dict(row, title=template["title"], document_id=f'PY-{row["document_id"]}-1'), row])
+    else:
+        docs = plans
+    stem = "Du-thao-theo-phieu" if issued else "Du-thao-ke-hoach"
     content = BytesIO()
     with TemporaryDirectory() as tmp, ZipFile(content, "w", ZIP_DEFLATED) as archive:
         for ext, export in (("pdf", export_pdf), ("docx", export_docx)):
-            path = Path(tmp) / ("Du-thao-ke-hoach." + ext)
+            path = Path(tmp) / (stem + "." + ext)
             export(dict(p, documents=docs), path)
             archive.write(path, path.name)
         from src.modules.quality_review_html import render_quality_review
-        archive.writestr("Kiem-tra-ban-nhap.html", render_quality_review(docs, planned=True))
+        archive.writestr("Kiem-tra-ban-nhap.html", render_quality_review(docs, planned=not issued))
         archive.writestr("Doi-chieu.json", json.dumps(dict(
             project=p["name"], version=version,
-            codes=[rows[i]["boq_code"] for i in sorted(positions)],
-            checklists=[c for c in p.get("checklists", []) if c["code"] in codes]
+            mode=mode, codes=[r["boq_code"] for r in selected],
+            requests=[{key: r.get(key) for key in ("document_id", "boq_code", "zone",
+                       "request_ref", "request_period", "requested_quantity")}
+                      for r in selected if issued],
+            checklists=[c for c in p.get("checklists", []) if c["code"] in codes
+                        and (not issued or (c["code"], c["zone"]) in scopes)]
         ), ensure_ascii=False, indent=2))
     return Response(content.getvalue(), media_type="application/zip", headers={
-        "Content-Disposition": f"attachment; filename=Du-thao-{pid}-{len(codes)}.zip"})
+        "Content-Disposition": f"attachment; filename=Du-thao-{pid}-{len(selected)}.zip"})
 
 
 @app.get("/api/{pid}/form.xlsx")

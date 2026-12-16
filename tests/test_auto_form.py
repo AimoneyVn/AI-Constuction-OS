@@ -48,3 +48,24 @@ class AutoForms(TestCase):
         os.environ["OS_USERS"] = '{"reader":["viewer","demo",[2]]}'
         self.client.auth = ("reader", "demo")
         self.assertEqual(self.client.get(url, params=args).status_code, 404)
+
+    def test_batch_request_pairs(self):
+        from zipfile import ZipFile
+        import json
+        docs = [d for d in self.p["documents"] if d.get("request_ref")]
+        url = "/api/1/batch.zip"
+        args = dict(mode="requests", indices="0,1", version=self.p["recorded"])
+        for change, status in ((dict(mode="other"), 400), (dict(indices="2"), 400),
+                               (dict(indices="0,0"), 400), (dict(version="old"), 409)):
+            self.assertEqual(self.client.get(url, params=args | change).status_code, status)
+        with ZipFile(BytesIO(self.client.get(url, params=args).raise_for_status().content)) as z:
+            manifest = json.loads(z.read("Doi-chieu.json"))
+            self.assertEqual([r["zone"] for r in manifest["requests"]], ["DEMO A", "DEMO B"])
+            pdf = PdfReader(BytesIO(z.read("Du-thao-theo-phieu.pdf")))
+            self.assertEqual(len(pdf.pages), 4)
+            for i, page in enumerate(pdf.pages):
+                text = page.extract_text()
+                self.assertIn(docs[i//2]["request_ref"], text)
+                self.assertNotIn(docs[1-i//2]["request_ref"], text)
+                self.assertIn("Chưa xác nhận", text)
+        self.assertEqual(self.client.get("/api/1").json(), self.p)

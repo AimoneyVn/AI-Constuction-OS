@@ -22,3 +22,8 @@ Trạng thái hiện tại theo [ma trận kiểm chứng](PHASE1_MATRIX.md). B�
 - 175 kiểm thử đạt trên Linux. Chromium pilot100 tìm CV05, chọn CV050–CV059, tải một ZIP, đọc lại 20 trang PDF và Word. Chặn trùng, ngoài phạm vi và phiên bản cũ.
 - Chỉ xuất mẫu kế hoạch. Tiếp theo kiểm chứng thời gian với người lập hồ sơ, thử lọc nhiều đợt thực tế và kiểm tra Excel desktop. Chưa có số đo năng suất thực địa.
 - Tích hợp 965e7c8 bảo vệ phiên bản bản vẽ và 660c48b xuất bảng kiểm tra trường trống của các dự thảo đã chọn.
+
+## Xuất theo từng phiếu yêu cầu
+- Thêm lựa chọn phiếu theo mã, vị trí và kỳ. Mỗi phiếu giữ tham chiếu và khối lượng yêu cầu riêng. API đối chiếu phiên bản, xuất Word, PDF, bảng kiểm và danh sách nguồn.
+- Nền 179, sau thay đổi 180 kiểm thử đạt. Chromium đã chọn riêng DEMO B, kiểm tra Word, đổi kỳ và kiểm tra bỏ chọn. Kiểm thử PDF tách hai phiếu cùng mã.
+- Tiếp theo cần đối chiếu biểu mẫu thực tế, chạy Excel COM trên máy có Office và hoàn thiện liên thông sổ V0.2. Chưa nghiệm thu chính thức.

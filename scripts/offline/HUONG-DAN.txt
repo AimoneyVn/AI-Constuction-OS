@@ -35,5 +35,15 @@ Trong Hồ sơ tự động, mở Rà soát và xuất nhiều công việc. V�
 bấm Chọn kết quả, kiểm tra 10 mã rồi Tải Word và PDF. Giải nén để in 20 dự thảo.
 Lọc Còn thiếu theo danh mục sau khi đặt yêu cầu từng vị trí trong Chất lượng.
 Chưa lập danh mục nghĩa là chưa biết phải kiểm tra những gì. Đổi bộ lọc sẽ bỏ chọn.
-Gói nhóm chỉ dùng kế hoạch BOQ. Muốn in đúng đợt thực tế, chọn từng mã, đợt và vị trí.
-Mở Kiem-tra-ban-nhap.html trong ZIP để xem trường còn trống trên từng mẫu kế hoạch.
+
+IN THEO PHIẾU, VỊ TRÍ VÀ ĐỢT
+1. Để thử, chọn Tạo dự án mẫu. DEMO có hai phiếu cùng mã ở DEMO A và DEMO B.
+2. Vào Hồ sơ tự động → Rà soát và xuất nhiều công việc → Theo phiếu đã ghi nhận.
+3. Chọn vị trí DEMO B và ngày 2026-01-06. Bấm Chọn kết quả rồi kiểm tra mã,
+   số phiếu, vị trí, kỳ và khối lượng yêu cầu trước khi bấm Tải Word và PDF.
+4. Giải nén ZIP. Mở Kiem-tra-ban-nhap.html để rà trường trống và kiểm tra bản PDF
+   trước khi in. Word dùng để chỉnh sửa bản sao, không tự cập nhật vào sổ dự án.
+5. Nếu danh sách trống, kiểm tra bộ lọc. Phiếu cần được nhập từ Ghi nhận →
+   Yêu cầu nghiệm thu theo chứng từ. Không suy ra khối lượng nghiệm thu từ yêu cầu.
+6. Bản mới nên giải nén riêng. Nếu đã có dữ liệu, tắt ứng dụng cũ, sao lưu nguyên
+   private_data rồi sao chép vào OS mới trước lần chạy đầu tiên. Không ghi đè kho đã có.
