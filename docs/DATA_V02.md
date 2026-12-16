@@ -12,3 +12,6 @@ BEFORE INSERT guards reject duplicate event IDs and variation IDs or business ke
 
 ## BOQ integrity
 Scale and baseline quantity must have SQLite integer storage after affinity conversion. Zero baseline is permitted; scale must be positive. Duplicate or NULL BOQ identities are rejected before conflict resolution, including replacement with recursive triggers disabled. Fresh schema only; no migration or approval authority is provided.
+
+## Ownership replacement protection
+Fresh-schema insert guards reject NULL or duplicate identities for locations, contracts, revisions, packages, batches, scopes, interfaces and change requests before SQLite conflict resolution, even with recursive triggers disabled. Use permitted UPDATE operations for mutable fields. This does not migrate existing databases or authenticate approvals.
