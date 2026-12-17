@@ -91,3 +91,16 @@ for step in range(2):
             subprocess.run([EXE, "stop"], env=env, check=True, timeout=40)
             assert proc.wait(timeout=10) == 0
 print("Offline import, export, shutdown and restart passed")
+
+# Test the packaged catalog entry point without opening a native dialog or Office.
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from tests.test_catalog_excel import sample_template
+from openpyxl import load_workbook
+template = ROOT / "Mau thu.xlsx"
+sample_template(template)
+subprocess.run([str(ROOT / "LapDanhMuc.exe"), "--check", str(ROOT / "samples" / "Du-toan-DEMO.xlsx"),
+                str(template)], cwd=ROOT.parent, env=env, check=True, timeout=65)
+catalog, = ROOT.glob("DanhMuc-DuThao-*.xlsx")
+review = load_workbook(catalog, read_only=True).active
+assert review["N8"].value == "Gộp" and review["N6"].value == "Tách"
+print("Packaged catalog: BOQ import and grouping verified")

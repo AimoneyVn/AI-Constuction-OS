@@ -27,3 +27,8 @@ Trạng thái hiện tại theo [ma trận kiểm chứng](PHASE1_MATRIX.md). B�
 - Thêm lựa chọn phiếu theo mã, vị trí và kỳ. Mỗi phiếu giữ tham chiếu và khối lượng yêu cầu riêng. API đối chiếu phiên bản, xuất Word, PDF, bảng kiểm và danh sách nguồn.
 - Nền 179, sau thay đổi 180 kiểm thử đạt. Chromium đã chọn riêng DEMO B, kiểm tra Word, đổi kỳ và kiểm tra bỏ chọn. Kiểm thử PDF tách hai phiếu cùng mã.
 - Tiếp theo cần đối chiếu biểu mẫu thực tế, chạy Excel COM trên máy có Office và hoàn thiện liên thông sổ V0.2. Chưa nghiệm thu chính thức.
+
+## Excel V52 • dự toán đến đề xuất nghiệm thu
+- LapDanhMuc.exe đọc nhiều sheet BOQ, đề xuất gộp/tách, phân loại 14 nhóm từ ví dụ tổng hợp, bổ sung Ollama có kiểm tra nguồn. Mẫu cá nhân giữ riêng, không đưa lên GitHub.
+- Bản mới mặc định Chờ. Kiểm tra nguồn tại Du_toan, N:R trong danh mục. In từng loại tối đa 10 việc/lượt. Xem scripts/offline/HUONG-DAN.txt.
+- Kiểm tra cục bộ 100 mã và 2 sheet có gộp, tách, khác tầng. Đã tính lại trên LibreOffice và đối chiếu ba cặp phiếu/biên bản. Cần thử Excel thật, BOQ thực tế, mô hình Ollama thật, phản biện trình tự và nhóm bởi kỹ sư. Chưa phát hành.
