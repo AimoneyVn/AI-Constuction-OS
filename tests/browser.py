@@ -256,6 +256,29 @@ def verify_restart(page, folder, snapshot, original):
     demo = created.value.json()
     assert demo["demo"] and len(demo["settlement"]["periods"]) == 2
     project_url = URL + "/api/" + str(demo["id"])
+    page.locator("#autoOpen").click()
+    panel = page.locator("#batch")
+    if not panel.evaluate("e=>e.open"):
+        panel.locator("summary").click()
+    page.locator("#batchMode").select_option("requests")
+    expect(page.locator("#batchRows input")).to_have_count(2)
+    page.locator("#batchZone").select_option("DEMO B")
+    page.locator("#batchPeriod").select_option("2026-01-06")
+    page.locator("#batchAll").click()
+    expect(page.locator("#batchCount")).to_contain_text("1/1 phiếu")
+    if os.getenv("OS_DEMO_OUTPUT"):
+        panel.screenshot(path=Path(os.environ["OS_DEMO_OUTPUT"]) / "Loc-phieu.png")
+    with page.expect_download() as selected:
+        page.locator("#batchExport").click()
+    if os.getenv("OS_DEMO_OUTPUT"):
+        selected.value.save_as(Path(os.environ["OS_DEMO_OUTPUT"]) / "Vi-tri-B.zip")
+    with ZipFile(selected.value.path()) as archive:
+        word = Document(BytesIO(archive.read("Du-thao-theo-phieu.docx")))
+        body = " ".join(p.text for p in word.paragraphs)
+        assert "DEMO B" in body and "DEMO A" not in body and "2026-01-06" in body
+    page.locator("#batchPeriod").select_option("2026-01-05")
+    expect(page.locator("#batchExport")).to_be_disabled()
+    page.get_by_role("button", name="Tổng quan", exact=True).click()
     page.get_by_text("Chỉnh sửa thông tin dự án", exact=True).click()
     form = page.locator("#profile")
     form.locator("[name=building]").fill("DEMO • Khu phụ")

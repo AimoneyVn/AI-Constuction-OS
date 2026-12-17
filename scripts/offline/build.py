@@ -17,15 +17,15 @@ EMBED = "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zi
 DIGEST = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
 
 
-def launcher(target):
+def launcher(target, module="src.portable"):
     # Standard distlib console launcher resolves <launcher_dir> after moving the ZIP.
     distlib = Path(pip.__file__).parent / "_vendor" / "distlib"
     shutil.copyfile(distlib / "LICENSE.txt", target.parent / "distlib-LICENSE.txt")
     payload = io.BytesIO()
     with ZipFile(payload, "w") as app:
-        app.writestr("__main__.py", """import os, traceback
+        app.writestr("__main__.py", f"""import os, traceback
 try:
-    from src.portable import main
+    from {module} import main
     main()
 except (Exception, SystemExit):
     traceback.print_exc()
@@ -60,6 +60,7 @@ def build(out):
             if (lib / scripts).is_dir():
                 shutil.rmtree(lib / scripts)
         launcher(folder / "ConstructionOS.exe")
+        launcher(folder / "LapDanhMuc.exe", "src.catalog_launcher")
         for name in subprocess.check_output(["git", "ls-files", "src", "frontend/app.html"],
                                             cwd=ROOT, text=True).splitlines():
             if name.endswith((".py", ".html")):
@@ -68,6 +69,10 @@ def build(out):
         subprocess.run([sys.executable, "-m", "src.demo", str(folder / "samples")], cwd=ROOT, check=True)
         subprocess.run([sys.executable, "-m", "src.demo100", str(folder / "samples" / "DEMO-100")],
                        cwd=ROOT, check=True)
+        subprocess.run([sys.executable, "-m", "src.demo_catalog", str(folder / "samples" / "Du-toan-DEMO.xlsx")],
+                       cwd=ROOT, check=True)
+        for name in ("Excel.cmd", "Excel.ps1"):
+            shutil.copyfile(HERE / name, folder / name)
         shutil.copyfile(HERE / "HUONG-DAN.txt", folder / "HUONG-DAN.txt")
         (folder / "version.txt").write_text(commit, encoding="ascii")
         with ZipFile(dest, "x", ZIP_DEFLATED) as bundle:

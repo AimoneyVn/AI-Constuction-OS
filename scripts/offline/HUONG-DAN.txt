@@ -16,3 +16,58 @@ Tạo dự án mới, chọn samples\DEMO-100\BOQ-100.xlsx và Hop-dong.docx tro
 
 HỒ SƠ TỰ ĐỘNG
 Sau khi nhập dự toán và hợp đồng, ứng dụng tự mở bản dự thảo đầu tiên. Với dự án đã lưu, nhấn Hồ sơ tự động. Chọn công việc và loại hồ sơ. Nếu đã có phiếu yêu cầu, kiểm tra đợt và vị trí. Nhật ký lấy các dòng thực hiện cùng mã và ngày, kể cả ngày ngoài kế hoạch. Mở để in hoặc tải riêng Word/PDF. Không cần kết nối dữ liệu bằng Word. Chọn Tải hồ sơ ZIP chỉ khi cần toàn bộ.
+
+EXCEL EDITION THỬ NGHIỆM • Windows x64, Microsoft Excel desktop
+1. Giải nén toàn bộ vào thư mục có quyền ghi. Chạy ConstructionOS.exe, giữ cửa sổ mở.
+2. Tạo dự án trên web. Để thử 100 mã, chọn BOQ và hợp đồng trong samples/DEMO-100.
+3. Chạy Excel.cmd, nhập ID theo danh sách. Dùng cấu hình ngoại tuyến mặc định, một người dùng.
+4. Trong Excel sửa B1:B5, nhấn Enter, trở về cửa sổ lệnh và nhập L để lưu.
+5. Chọn các dòng từ hàng 8, dùng Ctrl để chọn nhiều vùng. Nhập X xem PDF đầu tiên
+   hoặc B tải phiếu và biên bản PDF, Word trong Documents. Dùng Ctrl+P trong PDF để in A4.
+   Xuất dùng dữ liệu đã lưu. Không sắp xếp, di chuyển hoặc bỏ bảo vệ bảng.
+6. Nhập Q, đóng bảng sau khi lưu qua L. Save As chỉ lưu bản sao. Khi web đổi dữ liệu,
+   lỗi 409 yêu cầu mở lại Excel.cmd và đối chiếu thủ công. Không ghi đè tự động.
+7. Nếu máy chặn PowerShell, dùng web và liên hệ quản trị viên. Không tắt chính sách bảo mật.
+   Cầu nối chưa kiểm thử trên Excel thật. Chưa hỗ trợ chế độ OS_USERS.
+
+RÀ SOÁT NHANH THEO NHÓM TRÊN WEB
+Trong Hồ sơ tự động, mở Rà soát và xuất nhiều công việc. Với DEMO-100, gõ CV05,
+bấm Chọn kết quả, kiểm tra 10 mã rồi Tải Word và PDF. Giải nén để in 20 dự thảo.
+Lọc Còn thiếu theo danh mục sau khi đặt yêu cầu từng vị trí trong Chất lượng.
+Chưa lập danh mục nghĩa là chưa biết phải kiểm tra những gì. Đổi bộ lọc sẽ bỏ chọn.
+
+IN THEO PHIẾU, VỊ TRÍ VÀ ĐỢT
+1. Để thử, chọn Tạo dự án mẫu. DEMO có hai phiếu cùng mã ở DEMO A và DEMO B.
+2. Vào Hồ sơ tự động → Rà soát và xuất nhiều công việc → Theo phiếu đã ghi nhận.
+3. Chọn vị trí DEMO B và ngày 2026-01-06. Bấm Chọn kết quả rồi kiểm tra mã,
+   số phiếu, vị trí, kỳ và khối lượng yêu cầu trước khi bấm Tải Word và PDF.
+4. Giải nén ZIP. Mở Kiem-tra-ban-nhap.html để rà trường trống và kiểm tra bản PDF
+   trước khi in. Word dùng để chỉnh sửa bản sao, không tự cập nhật vào sổ dự án.
+5. Nếu danh sách trống, kiểm tra bộ lọc. Phiếu cần được nhập từ Ghi nhận →
+   Yêu cầu nghiệm thu theo chứng từ. Không suy ra khối lượng nghiệm thu từ yêu cầu.
+6. Bản mới nên giải nén riêng. Nếu đã có dữ liệu, tắt ứng dụng cũ, sao lưu nguyên
+   private_data rồi sao chép vào OS mới trước lần chạy đầu tiên. Không ghi đè kho đã có.
+
+EXCEL V52 • LẬP DANH MỤC TỪ DỰ TOÁN
+1. Lưu HSNT-AI-V52.xlsx hoặc HSNT-V51-Excel.xlsx từ Drive vào thư mục có quyền ghi.
+   Mẫu cá nhân không nằm trong ZIP công khai. Không chọn bản XLSM gốc làm mẫu.
+2. Chạy LapDanhMuc.exe. Chọn dự toán XLS/XLSX/XLSM, sau đó chọn mẫu ở bước 1.
+   Thử trước với samples/Du-toan-DEMO.xlsx. Không cần chạy máy chủ web.
+3. Mở DanhMuc-DuThao-...xlsx mới tạo bên cạnh mẫu. Vào Du_toan xem từng dòng
+   gốc và cảnh báo. Chỉ đọc bảng nhận diện được tên việc và ĐVT hoặc khối lượng.
+   Ô công thức XLSX/XLSM không được dùng làm dữ liệu. Nếu cần, dán giá trị
+   đã kiểm tra vào bản sao dự toán rồi chạy lại. Không dùng mô tả thay cho chứng cứ.
+4. Trong Danh_muc_HSNT, xem N:R để kiểm tra Gộp/Tách/Giữ, vị trí, nguồn và lý do.
+   Sửa tên E, phạm vi B, loại C nếu cần. Chọn Duyệt hoặc Bỏ ở L. Nếu đề xuất
+   không đúng phạm vi, chưa dùng để in. Chỉnh bản sao nguồn và lập lại khi cần.
+   Khối lượng không tự phân bổ khi tách. Thứ tự chỉ gợi ý, cần kiểm tra với tiến độ.
+5. Điền cấu hình Huong_dan, số ngày F, ngày G, giờ H:I và người yêu cầu J.
+   Đánh x cột K cho tối đa 10 dòng. Đọc A4. Tại Phiếu và Biên bản, in riêng
+   từng tab từ trang 1 tới số đã chọn. Kiểm tra trước khi in, tránh in toàn bộ sổ.
+   Tiến độ lấy việc đã duyệt, 31 ngày từ ngày bắt đầu sớm nhất, chưa trừ ngày nghỉ.
+   Nhật ký mặc định theo ngày đầu được chọn, có thể nhập ngày tại I8. Thời tiết,
+   nhân công cần nhập theo chứng từ ngày tại Du_lieu_hang_ngay, không tự xác nhận.
+6. Bộ phân loại 14 nhóm học từ ví dụ giả lập chạy cục bộ. Gộp/tách có quy tắc,
+   Ollama cục bộ tùy chọn với qwen2.5:1.5b. Không kèm mô hình Ollama.
+   Nếu không có Ollama hoặc phản hồi sai, dùng quy tắc. Không tự duyệt kết quả.
+   Không mở mẫu không rõ nguồn gốc. Mọi lần chạy tạo tệp mới, không đồng bộ ngược.

@@ -131,7 +131,9 @@ def pilot(folder):
                 expect(page.locator("#draftFrame")).to_be_visible()
                 expect(page.locator("#draftStatus")).to_contain_text("chưa phê duyệt")
                 for ext, link in (("pdf", "#draftPdf"), ("docx", "#draftWord")):
-                    with page.expect_download() as single:
+                    expected = page.locator(link).evaluate("a => a.href")
+                    assert f"/draft/{kind}.{ext}?" in expected and "code=CV052" in expected
+                    with page.expect_download(predicate=lambda item: item.url == expected) as single:
                         page.locator(link).click()
                     file = single.value.path()
                     if ext == "pdf":
@@ -144,6 +146,30 @@ def pilot(folder):
                 if kind == "minutes":
                     page.wait_for_timeout(800)
                     page.screenshot(path=folder / "Ho-so-tu-dong.png")
+            page.locator("#batch summary").click()
+            page.locator("#batchFilter").select_option("unknown")
+            page.locator("#batchSearch").fill("CV05")
+            page.locator("#batchAll").click()
+            expect(page.locator("#batchCount")).to_contain_text("10/10 mã · 20 dự thảo")
+            page.locator("#batch").screenshot(path=folder / "Chon-nhom.png")
+            with page.expect_download() as grouped:
+                page.locator("#batchExport").click()
+            grouped.value.save_as(folder / "Nhom-10.zip")
+            with ZipFile(folder / "Nhom-10.zip") as archive:
+                codes = [f"CV{i:03}" for i in range(50, 60)]
+                assert json.loads(archive.read("Doi-chieu.json"))["codes"] == codes
+                pdf = PdfReader(BytesIO(archive.read("Du-thao-ke-hoach.pdf")))
+                assert len(pdf.pages) == 20
+                doc = Document(BytesIO(archive.read("Du-thao-ke-hoach.docx")))
+                text = " ".join(par.text for par in doc.paragraphs)
+                assert "CV049" not in text and "CV060" not in text
+                for i, sheet in enumerate(pdf.pages):
+                    assert codes[i//2] in sheet.extract_text() and codes[i//2] in text
+            page.locator("#batchSearch").fill("CV052")
+            expect(page.locator("#batchExport")).to_be_disabled()
+            page.locator("#batchFilter").select_option("missing")
+            expect(page.locator("#batchRows")).to_contain_text("Không có công việc")
+            page.locator("#batch summary").click()
             page.get_by_role("button", name="Tổng quan", exact=True).click()
             page.screenshot(path=folder / "Tong-quan.png")
             with page.expect_download() as download:

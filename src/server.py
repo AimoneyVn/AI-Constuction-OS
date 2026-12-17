@@ -149,7 +149,12 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
 
 
+class StaleProfile(Exception):
+    pass
+
+
 class Profile(Input):
+    expected_version: str | None = Field(default=None, min_length=1)
     name: str = Field(min_length=1, max_length=160)
     building: str = ""
     section: str = ""
@@ -353,10 +358,15 @@ def demo_project(request: Request):
 @app.post("/api/{pid}/profile")
 def profile(pid: int, data: Profile, request: Request):
     def update(p):
+        if data.expected_version is not None and data.expected_version != p.get("recorded"):
+            raise StaleProfile
         if p.get("demo") and "DEMO" not in data.name.upper():
             raise ValueError("Dự án mẫu phải giữ nhãn DEMO")
-        return apply_forms(p | data.model_dump() | stamp(request))
-    return store.update(pid, update)
+        return apply_forms(p | data.model_dump(exclude={"expected_version"}) | stamp(request))
+    try:
+        return store.update(pid, update)
+    except StaleProfile:
+        return error("Dự án đã thay đổi. Tải lại trước khi lưu.", 409)
 
 
 @app.post("/api/{pid}/checklist")
@@ -496,6 +506,62 @@ def one_draft(pid: int, kind: str, ext: str, code: str, source: str = "", versio
     return Response(content, media_type=media, headers={
         "Content-Disposition": f"{mode}; filename*=UTF-8''{filename}",
         "X-Content-Type-Options": "nosniff"})
+
+
+@app.get("/api/{pid}/batch.zip")
+def batch_drafts(pid: int, indices: str, version: str, mode: str = "plan"):
+    """Resolve every selection against the same immutable snapshot."""
+    p = project(pid)
+    if not version or version != p.get("recorded"):
+        return error("Dự án đã thay đổi. Tải lại và kiểm tra lựa chọn.", 409)
+    parts = indices.split(",")
+    if mode not in ("plan", "requests"):
+        raise ValueError("Nguồn hồ sơ không hợp lệ")
+    issued = mode == "requests"
+    rows = ([d for d in p["documents"] if d.get("request_ref")] if issued else p["register"])
+    if len(parts) > len(rows) or any(
+        not s.isascii() or not s.isdecimal() or len(s) > 8 for s in parts
+    ):
+        raise ValueError("Danh sách công việc không hợp lệ")
+    positions = {int(s) for s in parts}
+    if len(positions) != len(parts) or max(positions) >= len(rows):
+        raise ValueError("Công việc trùng hoặc ngoài dự toán")
+    selected = [rows[i] for i in sorted(positions)]
+    codes = {r["boq_code"] for r in selected}
+    scopes = {(r["boq_code"], r["zone"]) for r in selected} if issued else set()
+    plans = [d for d in p["documents"] if not d.get("request_ref") and d["boq_code"] in codes]
+    templates = {(d["boq_code"], d["document_id"].split("-")[-1]): d for d in plans}
+    if len(plans) != 2 * len(codes) or any(
+        (code, suffix) not in templates for code in codes for suffix in ("1", "2")
+    ):
+        raise ValueError("Thiếu hoặc trùng mẫu phiếu và biên bản")
+    docs = []
+    if issued:
+        for row in selected:
+            template = templates[row["boq_code"], "1"]
+            docs.extend([dict(row, title=template["title"], document_id=f'PY-{row["document_id"]}-1'), row])
+    else:
+        docs = plans
+    stem = "Du-thao-theo-phieu" if issued else "Du-thao-ke-hoach"
+    content = BytesIO()
+    with TemporaryDirectory() as tmp, ZipFile(content, "w", ZIP_DEFLATED) as archive:
+        for ext, export in (("pdf", export_pdf), ("docx", export_docx)):
+            path = Path(tmp) / (stem + "." + ext)
+            export(dict(p, documents=docs), path)
+            archive.write(path, path.name)
+        from src.modules.quality_review_html import render_quality_review
+        archive.writestr("Kiem-tra-ban-nhap.html", render_quality_review(docs, planned=not issued))
+        archive.writestr("Doi-chieu.json", json.dumps(dict(
+            project=p["name"], version=version,
+            mode=mode, codes=[r["boq_code"] for r in selected],
+            requests=[{key: r.get(key) for key in ("document_id", "boq_code", "zone",
+                       "request_ref", "request_period", "requested_quantity")}
+                      for r in selected if issued],
+            checklists=[c for c in p.get("checklists", []) if c["code"] in codes
+                        and (not issued or (c["code"], c["zone"]) in scopes)]
+        ), ensure_ascii=False, indent=2))
+    return Response(content.getvalue(), media_type="application/zip", headers={
+        "Content-Disposition": f"attachment; filename=Du-thao-{pid}-{len(selected)}.zip"})
 
 
 @app.get("/api/{pid}/form.xlsx")

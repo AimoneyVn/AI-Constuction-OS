@@ -49,12 +49,15 @@ def exercise():
         for kind in ("minutes", "request", "diary"):
             page.locator("#draftKind").select_option(kind)
             expect(page.locator("#draftFrame")).to_be_visible()
-            with page.expect_download() as single:
+            # Headless Chromium can also emit a download for the inline PDF blob.
+            expected = page.locator("#draftWord").evaluate("a => a.href")
+            assert f"/draft/{kind}.docx?" in expected and "code=DEMO-02" in expected
+            with page.expect_download(predicate=lambda item: item.url == expected) as single:
                 page.locator("#draftWord").click()
             with ZipFile(single.value.path()) as word:
                 text = word.read("word/document.xml")
                 assert b"DEMO-02" in text and b"DEMO-01" not in text
-        with page.expect_download() as dl:
+        with page.expect_download(predicate=lambda item: "/zip" in item.url) as dl:
             page.locator("#export").click()
         with ZipFile(dl.value.path()) as archive:
             assert archive.testzip() is None
@@ -91,3 +94,16 @@ for step in range(2):
             subprocess.run([EXE, "stop"], env=env, check=True, timeout=40)
             assert proc.wait(timeout=10) == 0
 print("Offline import, export, shutdown and restart passed")
+
+# Test the packaged catalog entry point without opening a native dialog or Office.
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from tests.test_catalog_excel import sample_template
+from openpyxl import load_workbook
+template = ROOT / "Mau thu.xlsx"
+sample_template(template)
+subprocess.run([str(ROOT / "LapDanhMuc.exe"), "--check", str(ROOT / "samples" / "Du-toan-DEMO.xlsx"),
+                str(template)], cwd=ROOT.parent, env=env, check=True, timeout=65)
+catalog, = ROOT.glob("DanhMuc-DuThao-*.xlsx")
+review = load_workbook(catalog, read_only=True).active
+assert review["N8"].value == "Gộp" and review["N6"].value == "Tách"
+print("Packaged catalog: BOQ import and grouping verified")

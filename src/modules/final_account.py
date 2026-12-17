@@ -53,6 +53,9 @@ def summarize(rows, events, *, ceiling_at="execution"):
             kind = event.get("kind")
             if kind not in fields:
                 continue
+            # Older library callers supply preconfirmed entries without a flag.
+            if kind != "execution" and event.get("confirmed", True) is not True:
+                raise ValueError("Chứng từ chưa được xác nhận")
             code = _field(event, "code")
             zone = _field(event, "zone")
             ref = _field(event, "ref")
