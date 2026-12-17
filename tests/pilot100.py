@@ -131,7 +131,9 @@ def pilot(folder):
                 expect(page.locator("#draftFrame")).to_be_visible()
                 expect(page.locator("#draftStatus")).to_contain_text("chưa phê duyệt")
                 for ext, link in (("pdf", "#draftPdf"), ("docx", "#draftWord")):
-                    with page.expect_download() as single:
+                    expected = page.locator(link).evaluate("a => a.href")
+                    assert f"/draft/{kind}.{ext}?" in expected and "code=CV052" in expected
+                    with page.expect_download(predicate=lambda item: item.url == expected) as single:
                         page.locator(link).click()
                     file = single.value.path()
                     if ext == "pdf":

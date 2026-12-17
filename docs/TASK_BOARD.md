@@ -32,3 +32,4 @@ Trạng thái hiện tại theo [ma trận kiểm chứng](PHASE1_MATRIX.md). B�
 - LapDanhMuc.exe đọc nhiều sheet BOQ, đề xuất gộp/tách, phân loại 14 nhóm từ ví dụ tổng hợp, bổ sung Ollama có kiểm tra nguồn. Mẫu cá nhân giữ riêng, không đưa lên GitHub.
 - Bản mới mặc định Chờ. Kiểm tra nguồn tại Du_toan, N:R trong danh mục. In từng loại tối đa 10 việc/lượt. Xem scripts/offline/HUONG-DAN.txt.
 - Kiểm tra cục bộ 100 mã và 2 sheet có gộp, tách, khác tầng. Đã tính lại trên LibreOffice và đối chiếu ba cặp phiếu/biên bản. Cần thử Excel thật, BOQ thực tế, mô hình Ollama thật, phản biện trình tự và nhóm bởi kỹ sư. Chưa phát hành.
+- CI Windows 50033707001: kiểm tra DOCX nhận tệp ngoài dự kiến (BadZipFile). Kiểm thử mới khớp URL theo mã và loại đã chọn trước khi đọc nội dung. Giữ nguyên phép kiểm tra mã và tài liệu nguồn.

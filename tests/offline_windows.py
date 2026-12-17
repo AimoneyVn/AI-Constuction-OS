@@ -49,12 +49,15 @@ def exercise():
         for kind in ("minutes", "request", "diary"):
             page.locator("#draftKind").select_option(kind)
             expect(page.locator("#draftFrame")).to_be_visible()
-            with page.expect_download() as single:
+            # Headless Chromium can also emit a download for the inline PDF blob.
+            expected = page.locator("#draftWord").evaluate("a => a.href")
+            assert f"/draft/{kind}.docx?" in expected and "code=DEMO-02" in expected
+            with page.expect_download(predicate=lambda item: item.url == expected) as single:
                 page.locator("#draftWord").click()
             with ZipFile(single.value.path()) as word:
                 text = word.read("word/document.xml")
                 assert b"DEMO-02" in text and b"DEMO-01" not in text
-        with page.expect_download() as dl:
+        with page.expect_download(predicate=lambda item: "/zip" in item.url) as dl:
             page.locator("#export").click()
         with ZipFile(dl.value.path()) as archive:
             assert archive.testzip() is None
